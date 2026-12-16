@@ -1,0 +1,51 @@
+// Theme-aware tokens. Actual values live as CSS custom properties in main.scss
+// (`:root` = dark theme, `:root[data-theme='light']` = light theme).
+// Material 3 inspired palette layered with iOS glass surfaces.
+
+$md-primary: var(--mwm-primary);
+$md-on-primary: var(--mwm-on-primary);
+$md-primary-container: var(--mwm-primary-container);
+$md-on-primary-container: var(--mwm-on-primary-container);
+$md-secondary: var(--mwm-secondary);
+$md-tertiary: var(--mwm-tertiary);
+$md-surface: var(--mwm-surface);
+$md-surface-container: var(--mwm-surface-container);
+$md-on-surface: var(--mwm-on-surface);
+$md-on-surface-variant: var(--mwm-on-surface-variant);
+$md-outline: var(--mwm-outline);
+
+$bg-deep: var(--mwm-bg-deep);
+$bg-panel: var(--mwm-bg-panel);
+$bg-elevated: var(--mwm-bg-elevated);
+$border-subtle: var(--mwm-border-subtle);
+$border-strong: var(--mwm-border-strong);
+$text-primary: var(--mwm-text-primary);
+$text-muted: var(--mwm-text-muted);
+$accent: var(--mwm-accent);
+$accent-strong: var(--mwm-accent-strong);
+$accent-warm: var(--mwm-accent-warm);
+$success: var(--mwm-success);
+$danger: var(--mwm-danger);
+
+$radius-lg: 26px;
+$radius-md: 18px;
+$radius-pill: 999px;
+
+$glass-blur: blur(26px) saturate(180%);
+$glass-shadow: var(--mwm-glass-shadow);
+$glass-highlight: var(--mwm-glass-highlight);
+$ease-ios: cubic-bezier(0.22, 1, 0.36, 1);
+
+$stage-bg: var(--mwm-stage-bg);
+$audio-bg: var(--mwm-audio-bg);
+$input-bg: var(--mwm-input-bg);
+$input-bg-focus: var(--mwm-input-bg-focus);
+$surface-soft: var(--mwm-surface-soft);
+$surface-soft-hover: var(--mwm-surface-soft-hover);
+$chip-bg: var(--mwm-chip-bg);
+$error-surface: var(--mwm-error-surface);
+$error-border: var(--mwm-error-border);
+$error-text: var(--mwm-error-text);
+$ok-surface: var(--mwm-ok-surface);
+$ok-border: var(--mwm-ok-border);
+$ok-text: var(--mwm-ok-text);

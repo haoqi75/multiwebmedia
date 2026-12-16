@@ -1,6 +1,12 @@
 # dependencies (bun install)
 node_modules
 
+# local SQLite data
+data
+*.db
+*.db-shm
+*.db-wal
+
 # output
 out
 dist
