@@ -33,6 +33,10 @@ export interface SessionInfo {
   expiresAt?: string;
 }
 
+export interface SiteSettings {
+  loginGirlEnabled: boolean;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -138,4 +142,19 @@ export async function recordPlay(input: {
 export async function clearPlayHistory(): Promise<number> {
   const data = await request<{ removed: number }>('/api/history', { method: 'DELETE' });
   return data.removed;
+}
+
+export async function fetchPublicSettings(): Promise<SiteSettings> {
+  return request<SiteSettings>('/api/settings/public');
+}
+
+export async function fetchSettings(): Promise<SiteSettings> {
+  return request<SiteSettings>('/api/settings');
+}
+
+export async function updateSettings(input: SiteSettings): Promise<SiteSettings> {
+  return request<SiteSettings>('/api/settings', {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
 }

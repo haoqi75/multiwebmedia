@@ -22,10 +22,12 @@ import {
   dbPath,
   deleteMedia,
   getMedia,
+  getSiteSettings,
   getStats,
   listHistory,
   listMedia,
   updateMedia,
+  updateSiteSettings,
   type HistorySource,
   type MediaKind,
 } from './db.ts';
@@ -352,6 +354,46 @@ function handleApi(req: IncomingMessage, res: ServerResponse, requestUrl: URL): 
     }
     if (!requireAuth(req, res)) return true;
     sendJson(res, 200, getStats());
+    return true;
+  }
+
+  if (pathname === '/api/settings/public') {
+    if (req.method !== 'GET') {
+      sendJson(res, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    sendJson(res, 200, getSiteSettings());
+    return true;
+  }
+
+  if (pathname === '/api/settings') {
+    if (req.method === 'GET') {
+      if (!requireAuth(req, res)) return true;
+      sendJson(res, 200, getSiteSettings());
+      return true;
+    }
+    if (req.method === 'PUT' || req.method === 'PATCH') {
+      if (!requireAuth(req, res)) return true;
+      void (async () => {
+        try {
+          const body = await readJsonBody(req);
+          const raw = body.loginGirlEnabled;
+          if (typeof raw !== 'boolean') {
+            throw new HttpError(400, 'loginGirlEnabled must be a boolean');
+          }
+          const current = getSiteSettings();
+          const updated = updateSiteSettings({
+            ...current,
+            loginGirlEnabled: raw,
+          });
+          sendJson(res, 200, updated);
+        } catch (error) {
+          sendApiError(res, error);
+        }
+      })();
+      return true;
+    }
+    sendJson(res, 405, { error: 'Method not allowed' });
     return true;
   }
 

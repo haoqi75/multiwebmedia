@@ -4,6 +4,7 @@ import { fileURLToPath, URL } from 'node:url';
 
 export default defineConfig({
   root: 'client',
+  publicDir: '../public',
   plugins: [vue()],
   resolve: {
     alias: {

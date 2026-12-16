@@ -259,11 +259,12 @@ defineExpose({ togglePlay });
       ></video>
 
       <div v-if="!item" class="empty">
-        <div class="empty__icon">
-          <i class="fa-solid fa-photo-film"></i>
-        </div>
-        <p class="empty__title">还没有选择媒体</p>
-        <p class="empty__hint">从右侧添加网络地址或本地音视频文件</p>
+        <img class="empty__logo" src="/logo.jpg" alt="MultiWebMedia 网络多功能播放器" />
+        <div class="empty__overlay"></div>
+        <p class="empty__hint">
+          <i class="fa-solid fa-circle-plus"></i>
+          从右侧添加网络地址或本地音视频文件
+        </p>
       </div>
 
       <div v-else-if="item.kind === 'audio'" class="audio-stage">
@@ -277,8 +278,11 @@ defineExpose({ togglePlay });
         </p>
       </div>
 
-      <div v-if="waiting && item" class="spinner" aria-label="缓冲中">
-        <i class="fa-solid fa-spinner fa-spin"></i>
+      <div v-if="waiting && item" class="loading-overlay" aria-label="缓冲中">
+        <div class="loading-overlay__card">
+          <img src="/icon.png" alt="MultiWebMedia" />
+          <i class="fa-solid fa-spinner fa-spin"></i>
+        </div>
       </div>
 
       <div v-if="errorMessage" class="error-banner">
@@ -426,40 +430,55 @@ defineExpose({ togglePlay });
 .empty {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-content: center;
-  gap: 6px;
-  text-align: center;
-  padding: 24px;
+  overflow: hidden;
 
-  &__icon {
-    width: 72px;
-    height: 72px;
-    margin: 0 auto 10px;
-    display: grid;
-    place-items: center;
-    border-radius: 24px;
-    font-size: 26px;
-    color: $accent-strong;
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid $border-strong;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.3),
-      0 12px 30px rgba(2, 6, 23, 0.35);
-    backdrop-filter: blur(18px) saturate(160%);
+  &__logo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
   }
 
-  &__title {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 600;
-    letter-spacing: 0.01em;
+  &__overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgba(4, 8, 16, 0.05) 0%,
+      rgba(4, 8, 16, 0.12) 55%,
+      rgba(4, 8, 16, 0.72) 100%
+    );
+    pointer-events: none;
   }
 
   &__hint {
+    position: absolute;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
     margin: 0;
-    color: $text-muted;
-    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    border-radius: $radius-pill;
+    background: rgba(8, 13, 24, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    color: #f4f7ff;
+    font-size: 13px;
+    white-space: nowrap;
+    max-width: calc(100% - 24px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    i {
+      color: $accent-strong;
+    }
   }
 }
 
@@ -512,21 +531,72 @@ defineExpose({ togglePlay });
   }
 }
 
-.spinner {
+.loading-overlay {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 48px;
-  height: 48px;
-  margin: -24px 0 0 -24px;
+  inset: 0;
   display: grid;
   place-items: center;
-  border-radius: 50%;
-  color: #fff;
-  font-size: 20px;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid $border-subtle;
-  backdrop-filter: blur(14px);
+  background: rgba(4, 8, 16, 0.35);
+  backdrop-filter: blur(4px);
+
+  &__card {
+    position: relative;
+    width: 88px;
+    height: 88px;
+    display: grid;
+    place-items: center;
+    border-radius: 26px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow:
+      0 18px 40px rgba(2, 6, 23, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    animation: logo-pulse 1.6s ease-in-out infinite;
+
+    img {
+      width: 84px;
+      height: 84px;
+      border-radius: 20px;
+      object-fit: cover;
+      display: block;
+      transform: scale(1.52);
+      clip-path: inset(0 round 18px);
+    }
+
+    i {
+      position: absolute;
+      right: -7px;
+      bottom: -7px;
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      font-size: 13px;
+      color: $md-on-primary;
+      background: linear-gradient(135deg, $accent-strong, $accent);
+      border: 2px solid rgba(8, 13, 24, 0.85);
+      box-shadow: 0 6px 16px rgba(2, 6, 23, 0.4);
+    }
+  }
+}
+
+@keyframes logo-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow:
+      0 18px 40px rgba(2, 6, 23, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+  50% {
+    transform: scale(1.04);
+    box-shadow:
+      0 22px 52px rgba(109, 139, 255, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
 }
 
 .error-banner {

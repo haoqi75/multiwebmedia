@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import BrandMark from '../components/BrandMark.vue';
 import ThemeToggle from '../components/ThemeToggle.vue';
 import {
   ApiError,
   clearPlayHistory,
   createMedia,
   deleteMedia,
+  fetchSettings,
   fetchStats,
   getMe,
   listHistory,
   listMedia,
   logout,
   updateMedia,
+  updateSettings,
   type HistoryEntry,
   type LibraryMedia,
   type Stats,
@@ -29,6 +32,8 @@ const notice = ref('');
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 const authChecked = ref(false);
 const authUser = ref('');
+const loginGirlEnabled = ref(true);
+const settingsSaving = ref(false);
 
 function redirectToLogin() {
   const next = encodeURIComponent(window.location.pathname + window.location.search);
@@ -65,14 +70,16 @@ function showError(err: unknown) {
 async function refreshAll() {
   loading.value = true;
   try {
-    const [mediaItems, historyItems, statsData] = await Promise.all([
+    const [mediaItems, historyItems, statsData, settingsData] = await Promise.all([
       listMedia(),
       listHistory(100),
       fetchStats(),
+      fetchSettings(),
     ]);
     media.value = mediaItems;
     history.value = historyItems;
     stats.value = statsData;
+    loginGirlEnabled.value = settingsData.loginGirlEnabled;
     error.value = '';
   } catch (err) {
     handleError(err);
@@ -165,6 +172,21 @@ async function removeItem(item: LibraryMedia) {
   }
 }
 
+async function toggleLoginGirl() {
+  if (settingsSaving.value) return;
+  const next = !loginGirlEnabled.value;
+  settingsSaving.value = true;
+  try {
+    const updated = await updateSettings({ loginGirlEnabled: next });
+    loginGirlEnabled.value = updated.loginGirlEnabled;
+    flash(updated.loginGirlEnabled ? '已开启登录页 girl.jpg 插画' : '已关闭登录页 girl.jpg 插画');
+  } catch (err) {
+    handleError(err);
+  } finally {
+    settingsSaving.value = false;
+  }
+}
+
 async function clearHistory() {
   if (!window.confirm('确定清空全部播放记录吗？')) return;
   try {
@@ -205,9 +227,7 @@ onBeforeUnmount(() => {
   <div v-else class="admin">
     <header class="topbar">
       <div class="brand">
-        <span class="brand__mark">
-          <i class="fa-solid fa-sliders"></i>
-        </span>
+        <BrandMark />
         <div>
           <h1>后台管理</h1>
           <p>MultiWebMedia · SQL 媒体库与播放统计</p>
@@ -366,6 +386,31 @@ onBeforeUnmount(() => {
         </div>
       </section>
     </div>
+
+    <section class="panel settings-panel">
+      <h2>
+        <i class="fa-solid fa-sliders"></i>
+        登录页设置
+      </h2>
+      <div class="setting-row">
+        <div class="setting-row__text">
+          <strong>显示登录页 girl.jpg 插画</strong>
+          <span>关闭后登录页隐藏左侧/顶部插画，仅显示登录表单。</span>
+        </div>
+        <button
+          class="switch"
+          type="button"
+          role="switch"
+          :aria-checked="loginGirlEnabled"
+          :class="{ 'is-on': loginGirlEnabled }"
+          :disabled="settingsSaving"
+          aria-label="显示登录页 girl.jpg 插画"
+          @click="toggleLoginGirl"
+        >
+          <span class="switch__thumb"></span>
+        </button>
+      </div>
+    </section>
 
     <section class="panel history-panel">
       <div class="panel__head">
@@ -939,6 +984,85 @@ onBeforeUnmount(() => {
   &--danger:hover {
     color: $danger;
     background: rgba(255, 180, 171, 0.13);
+  }
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px 16px;
+  border-radius: $radius-md;
+  border: 1px solid $border-subtle;
+  background: $surface-soft;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+
+    strong {
+      font-size: 14px;
+      font-weight: 550;
+    }
+
+    span {
+      color: $text-muted;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+  }
+}
+
+.switch {
+  position: relative;
+  width: 54px;
+  height: 31px;
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: $radius-pill;
+  border: 1px solid $border-subtle;
+  background: rgba(148, 163, 184, 0.28);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22);
+  transition:
+    background 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease;
+
+  &__thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow:
+      0 2px 8px rgba(2, 6, 23, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    transition: transform 0.24s $ease-ios;
+  }
+
+  &.is-on {
+    background:
+      linear-gradient(160deg, rgba(255, 255, 255, 0.35), transparent 48%),
+      linear-gradient(135deg, $accent-strong, $accent);
+    border-color: rgba(255, 255, 255, 0.4);
+    box-shadow:
+      0 6px 18px rgba(168, 199, 250, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.5);
+
+    .switch__thumb {
+      transform: translateX(23px);
+    }
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: wait;
   }
 }
 

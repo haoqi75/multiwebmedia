@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import MediaPlayer from '../components/MediaPlayer.vue';
+import BrandMark from '../components/BrandMark.vue';
 import ThemeToggle from '../components/ThemeToggle.vue';
 import { listMedia, recordPlay, type LibraryMedia } from '../api';
 import {
@@ -174,9 +175,7 @@ onBeforeUnmount(clearPlaylist);
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="brand__mark">
-          <i class="fa-solid fa-play"></i>
-        </span>
+        <BrandMark />
         <div>
           <h1>MultiWebMedia</h1>
           <p>网络多功能播放器 · 视频 / 音频</p>

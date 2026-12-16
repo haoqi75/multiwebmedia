@@ -78,6 +78,12 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (${NOW_SQL}),
     expires_at TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (${NOW_SQL})
+  );
 `);
 
 export function listMedia(): LibraryMedia[] {
@@ -180,6 +186,30 @@ export function addHistory(input: {
 export function clearHistory(): number {
   const result = db.query<unknown, []>('DELETE FROM play_history').run();
   return result.changes;
+}
+
+export interface SiteSettings {
+  loginGirlEnabled: boolean;
+}
+
+const LOGIN_GIRL_KEY = 'login_girl_enabled';
+
+export function getSiteSettings(): SiteSettings {
+  const row = db
+    .query<{ value: string }, [string]>('SELECT value FROM settings WHERE key = ?')
+    .get(LOGIN_GIRL_KEY);
+  return {
+    loginGirlEnabled: row ? row.value !== '0' && row.value !== 'false' : true,
+  };
+}
+
+export function updateSiteSettings(input: SiteSettings): SiteSettings {
+  db.query<unknown, [string, string]>(
+    `INSERT INTO settings (key, value)
+     VALUES (?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = ${NOW_SQL}`,
+  ).run(LOGIN_GIRL_KEY, input.loginGirlEnabled ? '1' : '0');
+  return getSiteSettings();
 }
 
 export function createSession(

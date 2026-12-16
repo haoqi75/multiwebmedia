@@ -38,7 +38,7 @@ bun run start      # 启动生产服务，默认 http://localhost:3000
 
 - 使用 Bun 内置 SQLite（`bun:sqlite`），数据库默认保存在 `data/multiwebmedia.db`，可通过 `DATA_DIR` 指定目录。
 - 登录页面：`/login`，用户名/密码登录后签发随机会话密钥（`sessions` 表持久化），通过 HttpOnly Cookie 保存，也可用 `Authorization: Bearer <token>` 调用接口。
-- 后台管理页面：`http://localhost:3000/admin`，需登录后访问，可管理媒体库（新增 / 编辑 / 删除）并查看播放统计与播放记录。
+- 后台管理页面：`http://localhost:3000/admin`，需登录后访问，可管理媒体库（新增 / 编辑 / 删除）、查看播放统计与播放记录，并在“登录页设置”中通过开关控制是否显示登录页 `girl.jpg` 插画（持久化到 SQLite `settings` 表）。
 - 播放器侧边栏的“媒体库”从 SQL 读取已保存媒体，播放时会记录播放历史。
 - 页面右上角提供浅色 / 深色主题切换，偏好保存在 `localStorage`（`mwm-theme`）。
 
@@ -52,3 +52,5 @@ bun run start      # 启动生产服务，默认 http://localhost:3000
 - `GET /api/history?limit=50` / `DELETE /api/history`：播放记录查询与清空（需登录）
 - `POST /api/history`：播放器上报播放记录（公开）
 - `GET /api/stats`：媒体与播放统计（需登录）
+- `GET /api/settings/public`：公开站点设置（登录页插画开关）
+- `GET /api/settings` / `PUT /api/settings`：站点设置读取 / 更新（需登录）
