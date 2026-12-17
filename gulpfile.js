@@ -20,7 +20,22 @@ function run(command, args, done) {
 export function buildServer(done) {
   // TypeScript 7's tsc binary has no android-arm64 build; Bun transpiles the
   // backend instead. Typechecking is run separately via `bun run typecheck`.
-  run(bun, ['build', 'server/index.ts', '--target', 'bun', '--outdir', 'dist/server', '--sourcemap'], done);
+  // Bun 1.4 on this platform misplaces --outfile for --target bun; use --outdir + entry-naming.
+  run(
+    bun,
+    [
+      'build',
+      'server/index.ts',
+      '--target',
+      'bun',
+      '--outdir',
+      'dist',
+      '--entry-naming',
+      'server.js',
+      '--sourcemap',
+    ],
+    done,
+  );
 }
 
 export function watchServer(done) {

@@ -6,10 +6,11 @@
     "dev": "gulp dev",
     "dev:client": "vite",
     "dev:server": "bun --watch server/index.ts",
-    "build": "bun run build:client && bun run build:server",
+    "clean": "bun -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\"",
+    "build": "bun run clean && bun run build:client && bun run build:server",
     "build:client": "vite build",
     "build:server": "gulp build",
-    "start": "bun dist/server/index.js",
+    "start": "bun dist/server.js",
     "typecheck": "bun check && bun check -p server/tsconfig.json"
   },
   "devDependencies": {

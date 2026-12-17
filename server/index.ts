@@ -35,9 +35,9 @@ import {
 const PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST ?? '0.0.0.0';
 
-// Client build lives in dist/client; resolved from the project root so this
-// works both when run from source (bun server/index.ts) and dist/server.
-const clientDir = resolve(process.env.CLIENT_DIR ?? resolve(process.cwd(), 'dist/client'));
+// Client build lives in dist/static; resolved from the project root so this
+// works both when run from source (bun server/index.ts) and dist/server.js.
+const clientDir = resolve(process.env.CLIENT_DIR ?? resolve(process.cwd(), 'dist/static'));
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',

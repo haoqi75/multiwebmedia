@@ -1,9 +1,40 @@
-# multiwebmedia 网络多功能播放器
+<p align="center">
+  <img src="public/icon.png" width="120" alt="MultiWebMedia icon" />
+</p>
 
-网页版媒体播放器，支持播放视频与音频（网络地址与本地文件）。
+<h1 align="center">MultiWebMedia</h1>
 
-- 前端：Vue 3 + Vite + TypeScript + PostCSS/SCSS，iOS 透明玻璃风格 + Material 主题，支持浅色 / 深色主题切换，图标使用 FontAwesome
-- 后端：TypeScript，使用 Gulp 构建（静态资源托管 + 媒体流代理 + 会话登录鉴权）
+<p align="center">网络多功能播放器 · 支持视频与音频播放、网络流代理、SQL 媒体库与后台管理</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Vue-3-42B883?style=for-the-badge&logo=vuedotjs&logoColor=white" alt="Vue 3" />
+  <img src="https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" />
+  <img src="https://img.shields.io/badge/TypeScript-7-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Bun-1.4-F9F1E1?style=for-the-badge&logo=bun&logoColor=black" alt="Bun" />
+  <img src="https://img.shields.io/badge/Sass-SCSS-CC6699?style=for-the-badge&logo=sass&logoColor=white" alt="SCSS" />
+  <img src="https://img.shields.io/badge/Gulp-5-CF4647?style=for-the-badge&logo=gulp&logoColor=white" alt="Gulp" />
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/SQLite-bun%3Asqlite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" />
+  <img src="https://img.shields.io/badge/FontAwesome-7-528DD7?style=for-the-badge&logo=fontawesome&logoColor=white" alt="FontAwesome" />
+  <img src="https://img.shields.io/badge/PostCSS-CSS%20Processing-DD3A0A?style=for-the-badge&logo=postcss&logoColor=white" alt="PostCSS" />
+  <img src="https://img.shields.io/badge/theme-light%20%2F%20dark-6D8BFF?style=for-the-badge" alt="Light and dark theme" />
+  <img src="https://img.shields.io/badge/status-in%20development-FFB300?style=for-the-badge" alt="Status" />
+</p>
+
+<p align="center">
+  <img src="images/README-logo.jpg" width="720" alt="MultiWebMedia logo" />
+</p>
+
+## 特性
+
+- 播放网络地址与本地视频/音频文件，支持进度拖动、音量、倍速、全屏与播放列表。
+- 前端：Vue 3 + Vite + TypeScript + PostCSS/SCSS，iOS 透明玻璃风格 + Material 主题，支持浅色 / 深色主题切换，图标使用 FontAwesome。
+- 启动加载动画：进入网页时展示基于 `Init.png` 的娘化加载动画。
+- 后端：TypeScript，使用 Gulp 构建，提供静态资源托管、媒体流代理和会话登录鉴权。
+- SQL 存储：Bun 内置 SQLite 保存媒体库、播放记录、会话与站点设置。
+- 后台管理：`/admin` 管理媒体库、查看播放统计与播放记录、控制登录页 `girl.jpg` 插画显示开关。
 
 ## 开发
 
@@ -23,8 +54,17 @@ bun run dev:server
 
 ```bash
 bun run typecheck
-bun run build      # 前端输出 dist/client，后端输出 dist/server
+bun run build      # 清理 dist，前端输出 dist/static，后端输出 dist/server.js
 bun run start      # 启动生产服务，默认 http://localhost:3000
+```
+
+构建输出结构：
+
+```text
+dist/
+├── static/          # 前端产物（Vite 构建 + public 静态资源）
+├── server.js        # 后端入口
+└── server.js.map
 ```
 
 环境变量：
