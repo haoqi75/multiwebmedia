@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import BrandMark from '../components/BrandMark.vue';
+import MobileNav from '../components/MobileNav.vue';
 import ThemeToggle from '../components/ThemeToggle.vue';
 import {
   ApiError,
@@ -247,6 +248,10 @@ onBeforeUnmount(() => {
           <i class="fa-solid fa-right-from-bracket"></i>
           <span>退出</span>
         </button>
+        <a class="glass-btn" href="/about">
+          <i class="fa-solid fa-circle-info"></i>
+          <span>关于</span>
+        </a>
         <a class="glass-btn glass-btn--accent" href="/">
           <i class="fa-solid fa-play"></i>
           <span>返回播放器</span>
@@ -474,6 +479,8 @@ onBeforeUnmount(() => {
         </table>
       </div>
     </section>
+
+    <MobileNav admin :loading="loading" @refresh="refreshAll" @logout="doLogout" />
   </div>
 </template>
 
@@ -1091,6 +1098,16 @@ onBeforeUnmount(() => {
 
   .admin-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .topbar__actions {
+    display: none;
+  }
+
+  .admin {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
   }
 }
 

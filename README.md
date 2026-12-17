@@ -102,8 +102,9 @@ node dist/multiwebmedia.js
 - 使用 Node 内置 SQLite（`node:sqlite`，Bun 与 Node 均支持），数据库文件为 `storage.db`，默认保存在执行文件所在目录的 `data/` 下（如 `dist/data/storage.db`；开发时直接运行 `server/index.ts` 则位于 `server/data/storage.db`），可通过 `DATA_DIR` 指定目录。
 - 登录页面：`/login`，用户名/密码登录后签发随机会话密钥（`sessions` 表持久化），通过 HttpOnly Cookie 保存，也可用 `Authorization: Bearer <token>` 调用接口。
 - 后台管理页面：`http://localhost:3000/admin`，需登录后访问，可管理媒体库（新增 / 编辑 / 删除）、查看播放统计与播放记录，并在“登录页设置”中通过开关控制是否显示登录页 `girl.jpg` 插画（持久化到 SQLite `settings` 表）。
+- 关于页面：`/about`，展示版本、核心功能、技术栈与构建运行说明，可从播放器与后台顶部进入。
 - 播放器侧边栏的“媒体库”从 SQL 读取已保存媒体，播放时会记录播放历史。
-- 页面右上角提供浅色 / 深色主题切换，偏好保存在 `localStorage`（`mwm-theme`）。
+- 页面右上角提供浅色 / 深色主题切换，偏好保存在 `localStorage`（`mwm-theme`）；移动端顶部操作按钮自动收纳为固定底部导航栏（播放器 / 后台 / 关于 / 主题，后台含刷新与退出）。
 
 ## 后端接口
 

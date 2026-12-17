@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import MediaPlayer from '../components/MediaPlayer.vue';
 import BrandMark from '../components/BrandMark.vue';
+import MobileNav from '../components/MobileNav.vue';
 import ThemeToggle from '../components/ThemeToggle.vue';
 import { listMedia, recordPlay, type LibraryMedia } from '../api';
 import {
@@ -187,6 +188,10 @@ onBeforeUnmount(clearPlaylist);
           <span>Material Glass</span>
         </div>
         <ThemeToggle />
+        <a class="topbar__link" href="/about">
+          <i class="fa-solid fa-circle-info"></i>
+          <span>关于</span>
+        </a>
         <a class="topbar__link" href="/admin">
           <i class="fa-solid fa-sliders"></i>
           <span>后台管理</span>
@@ -363,6 +368,8 @@ onBeforeUnmount(clearPlaylist);
         </section>
       </aside>
     </main>
+
+    <MobileNav />
   </div>
 </template>
 
@@ -921,6 +928,16 @@ onBeforeUnmount(clearPlaylist);
 @media (max-width: 960px) {
   .layout {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .topbar__actions {
+    display: none;
+  }
+
+  .app {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
   }
 }
 
