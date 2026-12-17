@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
-import { extname, join, normalize, resolve } from 'node:path';
+import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { printBanner } from './console.ts';
 import {
@@ -35,9 +35,23 @@ import {
 const PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST ?? '0.0.0.0';
 
-// Client build lives in dist/static; resolved from the project root so this
-// works both when run from source (bun server/index.ts) and dist/server.js.
-const clientDir = resolve(process.env.CLIENT_DIR ?? resolve(process.cwd(), 'dist/static'));
+// Locate static assets relative to the entry file so the built dist/ folder is
+// relocatable and runnable from any cwd: dist/server.js -> dist/static, while
+// dev source server/index.ts -> ../dist/static. CLIENT_DIR always wins.
+function resolveClientDir(): string {
+  const envDir = process.env.CLIENT_DIR;
+  if (envDir) return resolve(envDir);
+  const entryDir = dirname(resolve(process.argv[1] || 'server.js'));
+  const candidates = [
+    resolve(entryDir, 'static'),
+    resolve(entryDir, '../dist/static'),
+    resolve(process.cwd(), 'dist/static'),
+    resolve(process.cwd(), 'static'),
+  ];
+  return candidates.find((dir) => existsSync(join(dir, 'index.html'))) ?? candidates[0]!;
+}
+
+const clientDir = resolveClientDir();
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',

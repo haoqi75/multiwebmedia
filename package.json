@@ -1,7 +1,12 @@
 {
   "name": "multiwebmedia",
   "type": "module",
+  "version": "1.0.0",
   "private": true,
+  "packageManager": "bun@1.4.5",
+  "engines": {
+    "bun": ">=1.4.5"
+  },
   "scripts": {
     "dev": "gulp dev",
     "dev:client": "vite",
@@ -10,6 +15,7 @@
     "build": "bun run clean && bun run build:client && bun run build:server",
     "build:client": "vite build",
     "build:server": "gulp build",
+    "build:onefile": "gulp build:onefile",
     "start": "bun dist/server.js",
     "typecheck": "bun check && bun check -p server/tsconfig.json"
   },
@@ -17,8 +23,10 @@
     "@types/bun": "latest",
     "@types/node": "^26.6.12",
     "@vitejs/plugin-vue": "^6.1.1",
+    "esbuild": "^0.28.2",
     "gulp": "^5.0.1",
     "sass": "^1.109.0",
+    "terser": "^5.51.4",
     "vite": "^8.4.4"
   },
   "peerDependencies": {

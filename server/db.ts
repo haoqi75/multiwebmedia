@@ -1,6 +1,6 @@
-import { Database } from 'bun:sqlite';
 import { mkdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 export type MediaKind = 'video' | 'audio';
 export type HistorySource = 'local' | 'remote' | 'library';
@@ -37,13 +37,22 @@ export interface SessionRecord {
   expiresAt: string;
 }
 
+export interface SiteSettings {
+  loginGirlEnabled: boolean;
+}
+
+type SqlParam = string | number | null;
+
 const NOW_SQL = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
-export const dataDir = resolve(process.env.DATA_DIR ?? resolve(process.cwd(), 'data'));
+// Store the database beside the entry executable (e.g. dist/server.js ->
+// dist/data/storage.db), regardless of the process working directory.
+const entryDir = dirname(resolve(process.argv[1] || 'server.js'));
+export const dataDir = resolve(process.env.DATA_DIR ?? join(entryDir, 'data'));
 mkdirSync(dataDir, { recursive: true });
-export const dbPath = join(dataDir, 'multiwebmedia.db');
+export const dbPath = join(dataDir, 'storage.db');
 
-export const db = new Database(dbPath, { create: true });
+export const db = new DatabaseSync(dbPath);
 
 db.exec(`
   PRAGMA journal_mode = WAL;
@@ -86,40 +95,51 @@ db.exec(`
   );
 `);
 
+function all<T>(sql: string, ...params: SqlParam[]): T[] {
+  const rows = db.prepare(sql).all(...params);
+  return rows as unknown as T[];
+}
+
+function get<T>(sql: string, ...params: SqlParam[]): T | null {
+  const row = db.prepare(sql).get(...params);
+  return (row as unknown as T | undefined) ?? null;
+}
+
+function run(sql: string, ...params: SqlParam[]): number {
+  const result = db.prepare(sql).run(...params);
+  return Number(result.changes);
+}
+
 export function listMedia(): LibraryMedia[] {
-  return db
-    .query<LibraryMedia, []>(
-      `SELECT id, title, url, kind,
-              created_at AS createdAt,
-              updated_at AS updatedAt
-       FROM media
-       ORDER BY id DESC`,
-    )
-    .all();
+  return all<LibraryMedia>(
+    `SELECT id, title, url, kind,
+            created_at AS createdAt,
+            updated_at AS updatedAt
+     FROM media
+     ORDER BY id DESC`,
+  );
 }
 
 export function getMedia(id: number): LibraryMedia | null {
-  return (
-    db
-      .query<LibraryMedia, [number]>(
-        `SELECT id, title, url, kind,
-                created_at AS createdAt,
-                updated_at AS updatedAt
-         FROM media
-         WHERE id = ?`,
-      )
-      .get(id) ?? null
+  return get<LibraryMedia>(
+    `SELECT id, title, url, kind,
+            created_at AS createdAt,
+            updated_at AS updatedAt
+     FROM media
+     WHERE id = ?`,
+    id,
   );
 }
 
 export function createMedia(input: { title: string; url: string; kind: MediaKind }): LibraryMedia {
-  const result = db
-    .query<{ id: number }, [string, string, MediaKind]>(
-      `INSERT INTO media (title, url, kind)
-       VALUES (?, ?, ?)
-       RETURNING id`,
-    )
-    .get(input.title, input.url, input.kind);
+  const result = get<{ id: number }>(
+    `INSERT INTO media (title, url, kind)
+     VALUES (?, ?, ?)
+     RETURNING id`,
+    input.title,
+    input.url,
+    input.kind,
+  );
   return getMedia(result?.id ?? 0) as LibraryMedia;
 }
 
@@ -129,32 +149,34 @@ export function updateMedia(
 ): LibraryMedia | null {
   const exists = getMedia(id);
   if (!exists) return null;
-  db.query<unknown, [string, string, MediaKind, number]>(
+  run(
     `UPDATE media
      SET title = ?, url = ?, kind = ?, updated_at = ${NOW_SQL}
      WHERE id = ?`,
-  ).run(input.title, input.url, input.kind, id);
+    input.title,
+    input.url,
+    input.kind,
+    id,
+  );
   return getMedia(id);
 }
 
 export function deleteMedia(id: number): boolean {
-  const result = db.query<unknown, [number]>('DELETE FROM media WHERE id = ?').run(id);
-  return result.changes > 0;
+  return run('DELETE FROM media WHERE id = ?', id) > 0;
 }
 
 export function listHistory(limit = 50): HistoryEntry[] {
   const clamped = Math.min(Math.max(Math.trunc(limit) || 50, 1), 200);
-  return db
-    .query<HistoryEntry, [number]>(
-      `SELECT id,
-              media_id AS mediaId,
-              title, url, kind, source,
-              played_at AS playedAt
-       FROM play_history
-       ORDER BY id DESC
-       LIMIT ?`,
-    )
-    .all(clamped);
+  return all<HistoryEntry>(
+    `SELECT id,
+            media_id AS mediaId,
+            title, url, kind, source,
+            played_at AS playedAt
+     FROM play_history
+     ORDER BY id DESC
+     LIMIT ?`,
+    clamped,
+  );
 }
 
 export function addHistory(input: {
@@ -164,95 +186,79 @@ export function addHistory(input: {
   kind: MediaKind;
   source: HistorySource;
 }): HistoryEntry {
-  const result = db
-    .query<{ id: number }, [number | null, string, string, MediaKind, string]>(
-      `INSERT INTO play_history (media_id, title, url, kind, source)
-       VALUES (?, ?, ?, ?, ?)
-       RETURNING id`,
-    )
-    .get(input.mediaId, input.title, input.url, input.kind, input.source);
-  return db
-    .query<HistoryEntry, [number]>(
-      `SELECT id,
-              media_id AS mediaId,
-              title, url, kind, source,
-              played_at AS playedAt
-       FROM play_history
-       WHERE id = ?`,
-    )
-    .get(result?.id ?? 0) as HistoryEntry;
+  const result = get<{ id: number }>(
+    `INSERT INTO play_history (media_id, title, url, kind, source)
+     VALUES (?, ?, ?, ?, ?)
+     RETURNING id`,
+    input.mediaId,
+    input.title,
+    input.url,
+    input.kind,
+    input.source,
+  );
+  return get<HistoryEntry>(
+    `SELECT id,
+            media_id AS mediaId,
+            title, url, kind, source,
+            played_at AS playedAt
+     FROM play_history
+     WHERE id = ?`,
+    result?.id ?? 0,
+  ) as HistoryEntry;
 }
 
 export function clearHistory(): number {
-  const result = db.query<unknown, []>('DELETE FROM play_history').run();
-  return result.changes;
-}
-
-export interface SiteSettings {
-  loginGirlEnabled: boolean;
+  return run('DELETE FROM play_history');
 }
 
 const LOGIN_GIRL_KEY = 'login_girl_enabled';
 
 export function getSiteSettings(): SiteSettings {
-  const row = db
-    .query<{ value: string }, [string]>('SELECT value FROM settings WHERE key = ?')
-    .get(LOGIN_GIRL_KEY);
+  const row = get<{ value: string }>('SELECT value FROM settings WHERE key = ?', LOGIN_GIRL_KEY);
   return {
     loginGirlEnabled: row ? row.value !== '0' && row.value !== 'false' : true,
   };
 }
 
 export function updateSiteSettings(input: SiteSettings): SiteSettings {
-  db.query<unknown, [string, string]>(
+  run(
     `INSERT INTO settings (key, value)
      VALUES (?, ?)
      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = ${NOW_SQL}`,
-  ).run(LOGIN_GIRL_KEY, input.loginGirlEnabled ? '1' : '0');
+    LOGIN_GIRL_KEY,
+    input.loginGirlEnabled ? '1' : '0',
+  );
   return getSiteSettings();
 }
 
-export function createSession(
-  token: string,
-  username: string,
-  ttlMs: number,
-): SessionRecord {
-  db.query<unknown, []>(`DELETE FROM sessions WHERE expires_at <= ${NOW_SQL}`).run();
+export function createSession(token: string, username: string, ttlMs: number): SessionRecord {
+  run(`DELETE FROM sessions WHERE expires_at <= ${NOW_SQL}`);
   const expiresAt = new Date(Date.now() + ttlMs).toISOString();
-  db.query<unknown, [string, string, string]>(
-    'INSERT INTO sessions (token, username, expires_at) VALUES (?, ?, ?)',
-  ).run(token, username, expiresAt);
+  run('INSERT INTO sessions (token, username, expires_at) VALUES (?, ?, ?)', token, username, expiresAt);
   return { token, username, expiresAt };
 }
 
 export function getSession(token: string): SessionRecord | null {
-  return (
-    db
-      .query<SessionRecord, [string]>(
-        `SELECT token, username, expires_at AS expiresAt
-         FROM sessions
-         WHERE token = ? AND expires_at > ${NOW_SQL}`,
-      )
-      .get(token) ?? null
+  return get<SessionRecord>(
+    `SELECT token, username, expires_at AS expiresAt
+     FROM sessions
+     WHERE token = ? AND expires_at > ${NOW_SQL}`,
+    token,
   );
 }
 
 export function deleteSession(token: string): void {
-  db.query<unknown, [string]>('DELETE FROM sessions WHERE token = ?').run(token);
+  run('DELETE FROM sessions WHERE token = ?', token);
 }
 
 export function getStats(): Stats {
-  const media = db
-    .query<{ total: number; videos: number; audios: number }, []>(
-      `SELECT COUNT(*) AS total,
-              SUM(CASE WHEN kind = 'video' THEN 1 ELSE 0 END) AS videos,
-              SUM(CASE WHEN kind = 'audio' THEN 1 ELSE 0 END) AS audios
-       FROM media`,
-    )
-    .get();
-  const history = db
-    .query<{ total: number }, []>('SELECT COUNT(*) AS total FROM play_history')
-    .get();
+  const media = get<{ total: number; videos: number; audios: number }>(
+    `SELECT COUNT(*) AS total,
+            SUM(CASE WHEN kind = 'video' THEN 1 ELSE 0 END) AS videos,
+            SUM(CASE WHEN kind = 'audio' THEN 1 ELSE 0 END) AS audios
+     FROM media`,
+  );
+  const history = get<{ total: number }>('SELECT COUNT(*) AS total FROM play_history');
   return {
     mediaTotal: media?.total ?? 0,
     videoCount: media?.videos ?? 0,

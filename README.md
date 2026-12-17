@@ -32,8 +32,9 @@
 - 播放网络地址与本地视频/音频文件，支持进度拖动、音量、倍速、全屏与播放列表。
 - 前端：Vue 3 + Vite + TypeScript + PostCSS/SCSS，iOS 透明玻璃风格 + Material 主题，支持浅色 / 深色主题切换，图标使用 FontAwesome。
 - 启动加载动画：进入网页时展示基于 `Init.png` 的娘化加载动画。
-- 后端：TypeScript，使用 Gulp 构建，提供静态资源托管、媒体流代理和会话登录鉴权。
-- SQL 存储：Bun 内置 SQLite 保存媒体库、播放记录、会话与站点设置。
+- 后端：TypeScript，使用 Gulp 构建为独立 CommonJS 包，提供静态资源托管、媒体流代理和会话登录鉴权。
+- SQL 存储：Node 内置 SQLite（`node:sqlite`，Bun 同样兼容）保存媒体库、播放记录、会话与站点设置。
+- 独立运行：默认构建产物 `dist/` 与单文件 `dist/multiwebmedia.js` 均无需 `node_modules`，可用 Bun 或 Node（Node ≥ 22.5）直接运行。
 - 后台管理：`/admin` 管理媒体库、查看播放统计与播放记录、控制登录页 `girl.jpg` 插画显示开关。
 
 ## 开发
@@ -58,25 +59,47 @@ bun run build      # 清理 dist，前端输出 dist/static，后端输出 dist/
 bun run start      # 启动生产服务，默认 http://localhost:3000
 ```
 
-构建输出结构：
+构建输出结构（standalone 目录版本）：
 
 ```text
 dist/
 ├── static/          # 前端产物（Vite 构建 + public 静态资源）
-├── server.js        # 后端入口
-└── server.js.map
+├── server.js        # 独立后端入口（CJS 单文件打包，仅引用 Node 内置模块）
+├── server.js.map
+└── package.json     # { "type": "commonjs" }，确保 Node 直接以 CJS 运行
 ```
+
+standalone 运行方式（无需安装依赖，整个 `dist/` 可复制到任意目录）：
+
+```bash
+bun dist/server.js
+node dist/server.js    # 需要 Node ≥ 22.5（内置 node:sqlite）
+```
+
+静态资源按 `server.js` 所在位置自动定位 `static/`，也支持 `CLIENT_DIR` 覆盖；默认数据目录为 `server.js` 同级的 `./data`（例如 `dist/data/storage.db`），无论从哪个工作目录启动都在执行文件旁边，可通过 `DATA_DIR` 覆盖。
+
+### 单文件构建（onefile）
+
+```bash
+bun run build:onefile   # 等价于 gulp build:onefile，输出 dist/multiwebmedia.js
+bun dist/multiwebmedia.js
+node dist/multiwebmedia.js
+```
+
+- 单文件将 `dist/static/`、`dist/server.js` 与 `dist/package.json` 压缩为 tar.gz 并内嵌到 `dist/multiwebmedia.js`，运行时自解压到系统临时目录（按内容哈希缓存）后以当前运行时（Bun 或 Node）启动服务。
+- `scripts/inject-env.cjs` 先注入 `.env` 加载逻辑（启动时依次在单文件所在目录、可执行文件目录、argv 目录与当前工作目录查找 `.env`，支持 `MWM_ENV_DEBUG=1` 调试），随后 `scripts/minify-js.js` 使用 terser 作为最后一步压缩，保证最终文件无注释且仅占一行。
+- 单文件版本可用 Bun 或 Node（Node ≥ 22.5）运行；需要系统提供 `tar` 用于首次解压；默认数据目录为单文件所在目录下的 `./data`（例如 `dist/multiwebmedia.js` 对应 `dist/data/storage.db`），与启动时的工作目录无关，可通过 `DATA_DIR` 覆盖。
 
 环境变量：
 - `PORT`（默认 3000）、`HOST`（默认 0.0.0.0）
-- `DATA_DIR`（SQLite 数据目录，默认 `./data`）
+- `DATA_DIR`（SQLite 数据目录，默认在执行文件同级的 `data/` 下，数据库文件为 `storage.db`）
 - `ADMIN_USERNAME` / `ADMIN_PASSWORD`（管理员账号，默认 `admin` / `admin123`，生产环境请务必修改）
 - `SESSION_TTL_HOURS`（会话有效小时数，默认 168）
 - `COOKIE_SECURE=1`（HTTPS 下为会话 Cookie 添加 `Secure`）
 
 ## SQL 存储与后台管理
 
-- 使用 Bun 内置 SQLite（`bun:sqlite`），数据库默认保存在 `data/multiwebmedia.db`，可通过 `DATA_DIR` 指定目录。
+- 使用 Node 内置 SQLite（`node:sqlite`，Bun 与 Node 均支持），数据库文件为 `storage.db`，默认保存在执行文件所在目录的 `data/` 下（如 `dist/data/storage.db`；开发时直接运行 `server/index.ts` 则位于 `server/data/storage.db`），可通过 `DATA_DIR` 指定目录。
 - 登录页面：`/login`，用户名/密码登录后签发随机会话密钥（`sessions` 表持久化），通过 HttpOnly Cookie 保存，也可用 `Authorization: Bearer <token>` 调用接口。
 - 后台管理页面：`http://localhost:3000/admin`，需登录后访问，可管理媒体库（新增 / 编辑 / 删除）、查看播放统计与播放记录，并在“登录页设置”中通过开关控制是否显示登录页 `girl.jpg` 插画（持久化到 SQLite `settings` 表）。
 - 播放器侧边栏的“媒体库”从 SQL 读取已保存媒体，播放时会记录播放历史。
