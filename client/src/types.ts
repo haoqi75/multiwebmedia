@@ -11,6 +11,8 @@ export interface MediaItem {
   origin?: string;
   /** Set when the item comes from the backend SQL media library. */
   libraryId?: number;
+  /** Original File object for local playback, used when server-side transcoding is needed. */
+  file?: File;
 }
 
 const VIDEO_EXTENSIONS = ['mp4', 'webm', 'ogv', 'mov', 'm4v', 'mkv', 'avi'];

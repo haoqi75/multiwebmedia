@@ -1,5 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -12,6 +13,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import esbuild from 'esbuild';
+import ffmpegStatic from 'ffmpeg-static';
 import { series, watch } from 'gulp';
 
 const isWindows = process.platform === 'win32';
@@ -21,6 +23,32 @@ const DIST_DIR = path.resolve(ROOT, 'dist');
 const CLIENT_OUTPUT = path.join(DIST_DIR, 'static');
 const SERVER_OUTPUT = path.join(DIST_DIR, 'server.js');
 const ONEFILE_OUTPUT = path.join(DIST_DIR, 'multiwebmedia.js');
+const FFMPEG_BIN_DIR = path.join(DIST_DIR, 'bin');
+const FFMPEG_BIN_NAME = isWindows ? 'ffmpeg.exe' : 'ffmpeg';
+
+function copyBundledFfmpeg() {
+  const candidates = [process.env.FFMPEG_PATH, ffmpegStatic].filter(
+    (value) => typeof value === 'string' && value.length > 0,
+  );
+  const source = candidates.find((candidate) => existsSync(candidate));
+  if (!source) {
+    throw new Error(
+      '找不到可打包的 ffmpeg：请确认 ffmpeg-static 已安装，或通过 FFMPEG_PATH 指定静态 ffmpeg 二进制路径。',
+    );
+  }
+  const target = path.join(FFMPEG_BIN_DIR, FFMPEG_BIN_NAME);
+  mkdirSync(FFMPEG_BIN_DIR, { recursive: true });
+  const sourceSize = statSync(source).size;
+  if (!existsSync(target) || statSync(target).size !== sourceSize) {
+    cpSync(source, target);
+  }
+  try {
+    chmodSync(target, 0o755);
+  } catch {
+    // Windows does not use POSIX permissions.
+  }
+  return target;
+}
 
 function run(command, args, done) {
   const child = spawn(command, args, { stdio: 'inherit', shell: isWindows });
@@ -76,6 +104,8 @@ export function buildServer(done) {
           `${JSON.stringify({ private: true, type: 'commonjs' }, null, 2)}\n`,
           'utf8',
         );
+        const bundledFfmpeg = copyBundledFfmpeg();
+        console.log(`[build] 已打包 ffmpeg：${bundledFfmpeg}`);
         done();
       } catch (writeError) {
         done(writeError);
@@ -125,6 +155,9 @@ async function bundleOnefile() {
     cpSync(SERVER_OUTPUT, path.join(stagingDir, 'server.js'));
     cpSync(path.join(DIST_DIR, 'package.json'), path.join(stagingDir, 'package.json'));
     cpSync(CLIENT_OUTPUT, path.join(stagingDir, 'static'), { recursive: true });
+    if (existsSync(FFMPEG_BIN_DIR)) {
+      cpSync(FFMPEG_BIN_DIR, path.join(stagingDir, 'bin'), { recursive: true });
+    }
     execFileSync('tar', ['-czf', archiveFile, '-C', stagingDir, '.']);
     payload = readFileSync(archiveFile).toString('base64');
   } finally {

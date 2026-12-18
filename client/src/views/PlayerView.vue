@@ -87,6 +87,7 @@ function addFiles(files: FileList | File[]) {
       src: URL.createObjectURL(file),
       kind,
       source: 'local',
+      file,
     });
   }
 }
@@ -268,13 +269,13 @@ onBeforeUnmount(clearPlaylist);
           >
             <i class="fa-solid fa-cloud-arrow-up dropzone__icon"></i>
             <strong>点击选择或拖拽文件到此</strong>
-            <span>支持 MP4 / WebM / MP3 / FLAC / WAV 等</span>
+            <span>支持 MP4 / WebM / MKV / AVI / MOV / MP3 / FLAC / WAV 等（自动转码兼容）</span>
           </div>
           <input
             ref="fileInput"
             class="hidden-input"
             type="file"
-            accept="video/*,audio/*,.mkv,.flac,.m4a"
+            accept="video/*,audio/*,.mkv,.flac,.m4a,.avi,.mov,.flv,.wmv,.ts,.m2ts,.mpg,.mpeg,.rmvb,.3gp,.ogv"
             multiple
             @change="onFileChange"
           />

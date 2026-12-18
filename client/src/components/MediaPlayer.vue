@@ -12,15 +12,24 @@ const emit = defineEmits<{
 }>();
 
 let startedReported = false;
+const uploadCache = new Map<string, string>();
+let loadSeq = 0;
+let transcodePendingFor: string | null = null;
+let pendingTranscodeSeek: number | null = null;
+let durationProbeFor: string | null = null;
 
 const playerShell = ref<HTMLElement | null>(null);
 const mediaEl = ref<HTMLVideoElement | null>(null);
 const videoEl = ref<HTMLVideoElement | null>(null);
+const resolvedSrc = ref('');
+const usingTranscode = ref(false);
+const transcodeBase = ref(0);
 
 const playing = ref(false);
 const waiting = ref(false);
 const currentTime = ref(0);
 const duration = ref(0);
+const probedDuration = ref(0);
 const buffered = ref(0);
 const volume = ref(0.85);
 const muted = ref(false);
@@ -70,40 +79,181 @@ function resetState() {
   waiting.value = false;
   currentTime.value = 0;
   duration.value = 0;
+  probedDuration.value = 0;
+  durationProbeFor = null;
   buffered.value = 0;
   errorMessage.value = '';
 }
 
-async function loadAndPlay(item: MediaItem) {
+async function ensureDurationProbe(item: MediaItem, uploadId?: string) {
+  if (probedDuration.value > 0 || durationProbeFor === item.id) return;
+  let query: string;
+  if (item.source === 'local') {
+    if (!uploadId) return;
+    query = `id=${encodeURIComponent(uploadId)}`;
+  } else {
+    const origin = item.origin ?? item.src;
+    if (!/^https?:/i.test(origin)) return;
+    query = `url=${encodeURIComponent(origin)}`;
+  }
+  durationProbeFor = item.id;
+  try {
+    const response = await fetch(`/api/media/info?${query}`);
+    if (!response.ok) return;
+    const data = (await response.json()) as { duration?: unknown };
+    if (props.item?.id !== item.id) return;
+    if (typeof data.duration === 'number' && Number.isFinite(data.duration) && data.duration > 0) {
+      probedDuration.value = data.duration;
+      const el = mediaEl.value;
+      if (el) syncDuration(el);
+      else duration.value = data.duration;
+    }
+  } catch {
+    // Duration probing is best-effort; keep whatever the media element reported.
+  }
+}
+
+function syncDuration(el: HTMLVideoElement) {
+  const base = usingTranscode.value ? transcodeBase.value : 0;
+  const mediaDuration = el.duration;
+  if (
+    probedDuration.value > 0 &&
+    (usingTranscode.value || !Number.isFinite(mediaDuration) || mediaDuration <= 0)
+  ) {
+    duration.value = probedDuration.value;
+    return;
+  }
+  if (Number.isFinite(mediaDuration) && mediaDuration > 0) {
+    duration.value = base + mediaDuration;
+    return;
+  }
+  if (probedDuration.value > 0) {
+    duration.value = probedDuration.value;
+  }
+  // Keep the last known valid duration while the stream is still loading.
+}
+
+async function applySource(src: string, autoplay: boolean) {
+  const seq = ++loadSeq;
+  resolvedSrc.value = src;
   await nextTick();
+  if (seq !== loadSeq) return;
   bindEl();
   const el = mediaEl.value;
   if (!el) return;
-  resetState();
   el.volume = volume.value;
   el.muted = muted.value;
   el.playbackRate = playbackRate.value;
   el.load();
-  try {
-    await el.play();
-  } catch {
-    // Autoplay may be rejected; the user can press play.
+  if (autoplay) {
+    try {
+      await el.play();
+    } catch {
+      // Autoplay may be rejected; the user can press play.
+    }
   }
+}
+
+function clearSource() {
+  loadSeq++;
+  resolvedSrc.value = '';
+  usingTranscode.value = false;
+  transcodeBase.value = 0;
+  pendingTranscodeSeek = null;
+  transcodePendingFor = null;
+  const el = mediaEl.value;
+  if (el) {
+    el.pause();
+    el.removeAttribute('src');
+    el.load();
+  }
+  resetState();
+}
+
+async function responseError(response: Response): Promise<string> {
+  try {
+    const data = (await response.json()) as { error?: unknown };
+    if (data.error) return String(data.error);
+  } catch {
+    // Response was not JSON.
+  }
+  return `请求失败 (${response.status})`;
+}
+
+async function uploadLocalForTranscode(item: MediaItem): Promise<string> {
+  const cached = uploadCache.get(item.id);
+  if (cached) return cached;
+
+  let body: Blob;
+  if (item.file) {
+    body = item.file;
+  } else {
+    const source = await fetch(item.src);
+    if (!source.ok) throw new Error('无法读取本地文件。');
+    body = await source.blob();
+  }
+
+  const upload = await fetch('/api/transcode/upload', {
+    method: 'POST',
+    headers: { 'content-type': body.type || 'application/octet-stream' },
+    body,
+  });
+  if (!upload.ok) throw new Error(await responseError(upload));
+  const data = (await upload.json()) as { id?: unknown };
+  if (typeof data.id !== 'string') throw new Error('转码上传失败。');
+  uploadCache.set(item.id, data.id);
+  return data.id;
+}
+
+async function startTranscode(item: MediaItem, startAt = 0, autoplay = true) {
+  if (transcodePendingFor === item.id) return;
+  transcodePendingFor = item.id;
+  waiting.value = true;
+  errorMessage.value = '';
+  pendingTranscodeSeek = null;
+  try {
+    let url: string;
+    let uploadId: string | undefined;
+    if (item.source === 'local') {
+      uploadId = await uploadLocalForTranscode(item);
+      url = `/api/transcode?id=${encodeURIComponent(uploadId)}`;
+    } else {
+      const origin = item.origin ?? item.src;
+      url = `/api/transcode?url=${encodeURIComponent(origin)}`;
+    }
+    if (props.item?.id !== item.id) return;
+    if (startAt > 0) url += `&start=${startAt.toFixed(3)}`;
+    usingTranscode.value = true;
+    transcodeBase.value = startAt;
+    currentTime.value = startAt;
+    buffered.value = 0;
+    void ensureDurationProbe(item, uploadId);
+    await applySource(url, autoplay);
+  } catch (error) {
+    if (props.item?.id !== item.id) return;
+    usingTranscode.value = false;
+    waiting.value = false;
+    errorMessage.value = error instanceof Error ? error.message : '无法启用兼容转码播放。';
+  } finally {
+    if (transcodePendingFor === item.id) transcodePendingFor = null;
+  }
+}
+
+async function loadItem(item: MediaItem) {
+  resetState();
+  usingTranscode.value = false;
+  transcodeBase.value = 0;
+  pendingTranscodeSeek = null;
+  await applySource(item.src, true);
 }
 
 watch(
   () => props.item,
   (item) => {
     if (item) {
-      void loadAndPlay(item);
+      void loadItem(item);
     } else {
-      const el = mediaEl.value;
-      if (el) {
-        el.pause();
-        el.removeAttribute('src');
-        el.load();
-      }
-      resetState();
+      clearSource();
     }
   },
   { immediate: true },
@@ -143,20 +293,51 @@ function onPlaying() {
   errorMessage.value = '';
 }
 
-function onTimeUpdate() {
+function syncTimeline() {
   const el = mediaEl.value;
   if (!el) return;
-  currentTime.value = el.currentTime;
-  if (Number.isFinite(el.duration)) duration.value = el.duration;
+  const base = usingTranscode.value ? transcodeBase.value : 0;
+  currentTime.value = base + el.currentTime;
+  syncDuration(el);
   if (el.buffered.length > 0) {
-    buffered.value = el.buffered.end(el.buffered.length - 1);
+    buffered.value = base + el.buffered.end(el.buffered.length - 1);
   }
+}
+
+function maybeProbeDuration(el: HTMLVideoElement) {
+  const item = props.item;
+  if (!item || probedDuration.value > 0 || duration.value > 0) return;
+  if (!Number.isFinite(el.duration) || el.duration <= 0) {
+    void ensureDurationProbe(item, uploadCache.get(item.id));
+  }
+}
+
+function onTimeUpdate() {
+  syncTimeline();
+}
+
+function onDurationChange() {
+  const el = mediaEl.value;
+  if (!el) return;
+  syncDuration(el);
+  maybeProbeDuration(el);
 }
 
 function onLoadedMetadata() {
   const el = mediaEl.value;
   if (!el) return;
-  duration.value = Number.isFinite(el.duration) ? el.duration : 0;
+  syncDuration(el);
+  maybeProbeDuration(el);
+  const item = props.item;
+  if (
+    item &&
+    item.kind === 'video' &&
+    !usingTranscode.value &&
+    el.videoWidth === 0 &&
+    transcodePendingFor !== item.id
+  ) {
+    void startTranscode(item, 0, true);
+  }
 }
 
 function onEnded() {
@@ -165,9 +346,27 @@ function onEnded() {
 }
 
 function onError() {
+  const item = props.item;
+  if (!item) return;
+  if (!usingTranscode.value && transcodePendingFor !== item.id) {
+    void startTranscode(item, transcodeBase.value, true);
+    return;
+  }
   waiting.value = false;
   playing.value = false;
-  errorMessage.value = '无法加载该媒体，请检查地址、格式或跨域限制。';
+  errorMessage.value = usingTranscode.value
+    ? '兼容转码播放失败，请确认服务器已安装 ffmpeg 且该文件可以解码。'
+    : '无法加载该媒体，请检查地址、格式或跨域限制。';
+}
+
+function isRelativeTimeSeekable(el: HTMLVideoElement, relative: number): boolean {
+  if (relative < 0) return false;
+  for (let index = 0; index < el.seekable.length; index += 1) {
+    if (relative >= el.seekable.start(index) && relative <= el.seekable.end(index)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function seekFromEvent(event: Event) {
@@ -175,10 +374,29 @@ function seekFromEvent(event: Event) {
   const input = event.target as HTMLInputElement;
   if (!el || !duration.value) return;
   const next = Number(input.value);
-  if (Number.isFinite(next)) {
-    el.currentTime = next;
-    currentTime.value = next;
+  if (!Number.isFinite(next)) return;
+  currentTime.value = next;
+  if (usingTranscode.value) {
+    const relative = next - transcodeBase.value;
+    if (isRelativeTimeSeekable(el, relative)) {
+      pendingTranscodeSeek = null;
+      el.currentTime = relative;
+    } else {
+      pendingTranscodeSeek = next;
+    }
+    return;
   }
+  el.currentTime = next;
+}
+
+function onSeekCommit() {
+  const item = props.item;
+  const el = mediaEl.value;
+  if (!item || !usingTranscode.value || pendingTranscodeSeek === null) return;
+  const target = pendingTranscodeSeek;
+  pendingTranscodeSeek = null;
+  const shouldPlay = el ? !el.paused : true;
+  void startTranscode(item, target, shouldPlay);
 }
 
 function setVolumeFromEvent(event: Event) {
@@ -245,7 +463,7 @@ defineExpose({ togglePlay });
         class="media"
         preload="metadata"
         playsinline
-        :src="item?.src"
+        :src="resolvedSrc || undefined"
         @click="togglePlay"
         @play="onPlay"
         @pause="onPause"
@@ -253,7 +471,7 @@ defineExpose({ togglePlay });
         @waiting="onWaiting"
         @timeupdate="onTimeUpdate"
         @loadedmetadata="onLoadedMetadata"
-        @durationchange="onLoadedMetadata"
+        @durationchange="onDurationChange"
         @ended="onEnded"
         @error="onError"
       ></video>
@@ -307,6 +525,7 @@ defineExpose({ togglePlay });
           :disabled="!item || !duration"
           aria-label="播放进度"
           @input="seekFromEvent"
+          @change="onSeekCommit"
         />
       </div>
 

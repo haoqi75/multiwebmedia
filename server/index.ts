@@ -31,6 +31,13 @@ import {
   type HistorySource,
   type MediaKind,
 } from './db.ts';
+import {
+  isFfmpegAvailable,
+  probeMediaDuration,
+  resolveTranscodeUpload,
+  saveTranscodeUpload,
+  streamTranscodedMedia,
+} from './transcode.ts';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST ?? '0.0.0.0';
@@ -277,6 +284,53 @@ function handleApi(req: IncomingMessage, res: ServerResponse, requestUrl: URL): 
     return true;
   }
 
+  if (pathname === '/api/media/info') {
+    if (req.method !== 'GET') {
+      sendJson(res, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    const id = requestUrl.searchParams.get('id');
+    const target = requestUrl.searchParams.get('url');
+    let input: string;
+    if (id) {
+      const uploadPath = resolveTranscodeUpload(id);
+      if (!uploadPath) {
+        sendJson(res, 404, { error: 'Transcode upload not found' });
+        return true;
+      }
+      input = uploadPath;
+    } else if (target) {
+      let targetUrl: URL;
+      try {
+        targetUrl = new URL(target);
+      } catch {
+        sendJson(res, 400, { error: 'Invalid url' });
+        return true;
+      }
+      if (!['http:', 'https:'].includes(targetUrl.protocol)) {
+        sendJson(res, 400, { error: 'Only http(s) urls are supported' });
+        return true;
+      }
+      input = targetUrl.toString();
+    } else {
+      sendJson(res, 400, { error: 'Missing url or id query parameter' });
+      return true;
+    }
+    const userAgent = req.headers['user-agent'];
+    void (async () => {
+      try {
+        const duration = await probeMediaDuration(
+          input,
+          typeof userAgent === 'string' ? userAgent : undefined,
+        );
+        sendJson(res, 200, { duration });
+      } catch (error) {
+        sendApiError(res, error);
+      }
+    })();
+    return true;
+  }
+
   if (pathname === '/api/media') {
     if (req.method === 'GET') {
       sendJson(res, 200, { items: listMedia() });
@@ -413,6 +467,70 @@ function handleApi(req: IncomingMessage, res: ServerResponse, requestUrl: URL): 
 
   if (pathname === '/api/stream') {
     void handleStream(req, res, requestUrl);
+    return true;
+  }
+
+  if (pathname === '/api/transcode/upload') {
+    if (req.method !== 'POST') {
+      sendJson(res, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    void (async () => {
+      try {
+        if (!(await isFfmpegAvailable())) {
+          throw new HttpError(503, '服务器未安装 ffmpeg，无法启用兼容转码播放。');
+        }
+        const upload = await saveTranscodeUpload(req);
+        sendJson(res, 201, upload);
+      } catch (error) {
+        sendApiError(res, error);
+      }
+    })();
+    return true;
+  }
+
+  if (pathname === '/api/transcode') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      sendJson(res, 405, { error: 'Method not allowed' });
+      return true;
+    }
+
+    const id = requestUrl.searchParams.get('id');
+    const target = requestUrl.searchParams.get('url');
+    let input: string;
+    if (id) {
+      const uploadPath = resolveTranscodeUpload(id);
+      if (!uploadPath) {
+        sendJson(res, 404, { error: 'Transcode upload not found' });
+        return true;
+      }
+      input = uploadPath;
+    } else if (target) {
+      let targetUrl: URL;
+      try {
+        targetUrl = new URL(target);
+      } catch {
+        sendJson(res, 400, { error: 'Invalid url' });
+        return true;
+      }
+      if (!['http:', 'https:'].includes(targetUrl.protocol)) {
+        sendJson(res, 400, { error: 'Only http(s) urls are supported' });
+        return true;
+      }
+      input = targetUrl.toString();
+    } else {
+      sendJson(res, 400, { error: 'Missing url or id query parameter' });
+      return true;
+    }
+
+    const startRaw = Number(requestUrl.searchParams.get('start') ?? 0);
+    const start = Number.isFinite(startRaw) && startRaw > 0 ? Math.min(startRaw, 864000) : 0;
+    const userAgent = req.headers['user-agent'];
+    void streamTranscodedMedia(req, res, {
+      input,
+      start,
+      userAgent: typeof userAgent === 'string' ? userAgent : undefined,
+    });
     return true;
   }
 
