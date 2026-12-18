@@ -20,6 +20,7 @@
     "build:server": "gulp build",
     "build:onefile": "gulp build:onefile",
     "start": "bun dist/server.js",
+    "test": "bun test",
     "typecheck": "bun check && bun check -p server/tsconfig.json"
   },
   "devDependencies": {

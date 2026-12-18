@@ -58,6 +58,7 @@ bun run dev:server
 
 ```bash
 bun run typecheck
+bun run test       # 运行 tests/ 下的接口、流代理、转码与时长探测测试
 bun run build      # 清理 dist，前端输出 dist/static，后端输出 dist/server.js
 bun run start      # 启动生产服务，默认 http://localhost:3000
 ```

@@ -13,6 +13,7 @@
 
 - Install: `bun install` (lockfile `bun.lock`; do not use npm/yarn/pnpm)
 - Typecheck both projects: `bun run typecheck` (`bun check` + `bun check -p server/tsconfig.json`)
+- Tests: `bun run test` (`bun test`, files under `tests/*.test.ts`; helper `tests/helpers.ts` spawns the server on a free port with temp `DATA_DIR` and generates media samples via bundled `ffmpeg-static`, so no prebuilt `dist/` is required)
 - Build: `bun run build` (`bun run clean`, `vite build` to `dist/static`, then `gulp build` to `dist/server.js`)
 - One-file build: `bun run build:onefile` / `gulp build:onefile` → cleans `dist/`, builds client+server, packs `dist/static/` + `dist/server.js` + `dist/package.json` as tar.gz embedded in `dist/multiwebmedia.js` (esbuild bootstrap with `minify: false`, self-extracts to temp dir by content hash, spawns server with `process.execPath` (Bun or Node), `CLIENT_DIR` set to extracted static, default `DATA_DIR` = `<onefile executable dir>/data`). Order matters: run `scripts/inject-env.cjs` (injects `.env` loader; supports `MWM_ENV_DEBUG=1`) BEFORE `scripts/minify-js.js` (terser, final step) so the final `dist/multiwebmedia.js` has no comments and zero newlines (single line). Task name `build:onefile` is registered via string-literal ESM export in `gulpfile.js`; it requires `esbuild` and `terser` devDependencies and system `tar`.
 - Dev both: `bun run dev` (gulp spawns Vite on 5173 and `bun --watch server/index.ts` on 3000; Vite proxies `/api` to 3000)
