@@ -1,10 +1,15 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
-import { createSession, deleteSession, getSession } from './db.ts';
+import {
+  createAdminAccount,
+  createSession,
+  deleteSession,
+  getAdminAccount,
+  getSession,
+  updateAdminAccount,
+  updateSessionUsernames,
+} from './db.ts';
 
-export const ADMIN_USERNAME = process.env.ADMIN_USERNAME ?? 'admin';
-export const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? 'admin123';
-export const USING_DEFAULT_CREDENTIALS = !process.env.ADMIN_USERNAME && !process.env.ADMIN_PASSWORD;
 export const SESSION_COOKIE = 'mwm_session';
 
 const parsedTtlHours = Number(process.env.SESSION_TTL_HOURS ?? 168);
@@ -16,9 +21,67 @@ function digest(value: string): Buffer {
   return createHash('sha256').update(value).digest();
 }
 
+function hashPassword(password: string, salt = randomBytes(16).toString('hex')): {
+  passwordHash: string;
+  passwordSalt: string;
+} {
+  const passwordHash = scryptSync(password, salt, 64, {
+    N: 16384,
+    r: 8,
+    p: 1,
+    maxmem: 64 * 1024 * 1024,
+  }).toString('hex');
+  return { passwordHash, passwordSalt: salt };
+}
+
+export function isInitialized(): boolean {
+  return getAdminAccount() !== null;
+}
+
+export function getAdminUsername(): string | null {
+  return getAdminAccount()?.username ?? null;
+}
+
+export function initializeAdminAccount(username: string, password: string): { username: string } {
+  if (getAdminAccount()) {
+    throw new Error('管理员账号已经初始化。');
+  }
+  createAdminAccount({ username, ...hashPassword(password) });
+  return { username };
+}
+
+export function updateAdminCredentials(input: {
+  username: string;
+  newPassword?: string;
+}): { username: string } {
+  const current = getAdminAccount();
+  if (!current) {
+    throw new Error('管理员账号尚未初始化。');
+  }
+  const credentials = input.newPassword
+    ? hashPassword(input.newPassword)
+    : {
+        passwordHash: current.passwordHash,
+        passwordSalt: current.passwordSalt,
+      };
+  updateAdminAccount({ username: input.username, ...credentials });
+  updateSessionUsernames(current.username, input.username);
+  return { username: input.username };
+}
+
 export function verifyCredentials(username: string, password: string): boolean {
-  const userMatches = timingSafeEqual(digest(username), digest(ADMIN_USERNAME));
-  const passMatches = timingSafeEqual(digest(password), digest(ADMIN_PASSWORD));
+  const account = getAdminAccount();
+  if (!account) return false;
+  const computed = scryptSync(password, account.passwordSalt, 64, {
+    N: 16384,
+    r: 8,
+    p: 1,
+    maxmem: 64 * 1024 * 1024,
+  });
+  const stored = Buffer.from(account.passwordHash, 'hex');
+  const passMatches =
+    stored.length === computed.length && timingSafeEqual(stored, computed);
+  const userMatches = timingSafeEqual(digest(username), digest(account.username));
   return userMatches && passMatches;
 }
 

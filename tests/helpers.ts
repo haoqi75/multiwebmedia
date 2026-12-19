@@ -51,8 +51,10 @@ export interface TestServer {
 
 export async function startTestServer(
   env: Record<string, string> = {},
+  options: { dataDir?: string } = {},
 ): Promise<TestServer> {
-  const dataDir = mkdtempSync(path.join(tmpdir(), 'mwm-test-data-'));
+  const ownsDataDir = !options.dataDir;
+  const dataDir = options.dataDir ?? mkdtempSync(path.join(tmpdir(), 'mwm-test-data-'));
   const port = await getFreePort();
   let logs = '';
   const child = spawn(process.execPath, [path.join(ROOT_DIR, 'server', 'index.ts')], {
@@ -93,7 +95,7 @@ export async function startTestServer(
 
   if (!ready) {
     child.kill('SIGKILL');
-    rmSync(dataDir, { recursive: true, force: true });
+    if (ownsDataDir) rmSync(dataDir, { recursive: true, force: true });
     throw new Error(`Test server failed to start:\n${logs}`);
   }
 
@@ -115,7 +117,7 @@ export async function startTestServer(
           ),
         ]);
       }
-      rmSync(dataDir, { recursive: true, force: true });
+      if (ownsDataDir) rmSync(dataDir, { recursive: true, force: true });
     },
   };
 }

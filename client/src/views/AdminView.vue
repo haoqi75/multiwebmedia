@@ -14,6 +14,7 @@ import {
   listHistory,
   listMedia,
   logout,
+  updateCredentials,
   updateMedia,
   updateSettings,
   type HistoryEntry,
@@ -34,7 +35,13 @@ let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 const authChecked = ref(false);
 const authUser = ref('');
 const loginGirlEnabled = ref(true);
+const guestAccessEnabled = ref(true);
 const settingsSaving = ref(false);
+const guestAccessSaving = ref(false);
+const credentialUsername = ref('');
+const credentialPassword = ref('');
+const credentialConfirm = ref('');
+const credentialSaving = ref(false);
 
 function redirectToLogin() {
   const next = encodeURIComponent(window.location.pathname + window.location.search);
@@ -81,6 +88,7 @@ async function refreshAll() {
     history.value = historyItems;
     stats.value = statsData;
     loginGirlEnabled.value = settingsData.loginGirlEnabled;
+    guestAccessEnabled.value = settingsData.guestAccessEnabled;
     error.value = '';
   } catch (err) {
     handleError(err);
@@ -93,6 +101,7 @@ async function ensureAuth() {
   try {
     const session = await getMe();
     authUser.value = session.username;
+    credentialUsername.value = session.username;
     authChecked.value = true;
     await refreshAll();
   } catch (err) {
@@ -185,6 +194,57 @@ async function toggleLoginGirl() {
     handleError(err);
   } finally {
     settingsSaving.value = false;
+  }
+}
+
+async function toggleGuestAccess() {
+  if (guestAccessSaving.value) return;
+  const next = !guestAccessEnabled.value;
+  guestAccessSaving.value = true;
+  try {
+    const updated = await updateSettings({ guestAccessEnabled: next });
+    guestAccessEnabled.value = updated.guestAccessEnabled;
+    flash(updated.guestAccessEnabled ? '已允许访客使用' : '已关闭访客使用，仅登录用户可用');
+  } catch (err) {
+    handleError(err);
+  } finally {
+    guestAccessSaving.value = false;
+  }
+}
+
+async function submitCredentials() {
+  error.value = '';
+  const cleanUsername = credentialUsername.value.trim();
+  if (!cleanUsername) {
+    error.value = '请输入用户名。';
+    return;
+  }
+  const newPassword = credentialPassword.value;
+  if (newPassword) {
+    if (newPassword.length < 4) {
+      error.value = '新密码至少需要 4 位。';
+      return;
+    }
+    if (newPassword !== credentialConfirm.value) {
+      error.value = '两次输入的新密码不一致。';
+      return;
+    }
+  }
+  credentialSaving.value = true;
+  try {
+    const updated = await updateCredentials({
+      username: cleanUsername,
+      ...(newPassword ? { newPassword } : {}),
+    });
+    authUser.value = updated.username;
+    credentialUsername.value = updated.username;
+    credentialPassword.value = '';
+    credentialConfirm.value = '';
+    flash(newPassword ? '已更新管理员用户名和密码' : '已更新管理员用户名');
+  } catch (err) {
+    handleError(err);
+  } finally {
+    credentialSaving.value = false;
   }
 }
 
@@ -394,6 +454,49 @@ onBeforeUnmount(() => {
 
     <section class="panel settings-panel">
       <h2>
+        <i class="fa-solid fa-user-shield"></i>
+        管理员账号
+      </h2>
+      <form class="media-form credential-form" @submit.prevent="submitCredentials">
+        <label>
+          <span>用户名</span>
+          <input
+            v-model="credentialUsername"
+            type="text"
+            maxlength="64"
+            autocomplete="username"
+            placeholder="请输入管理员用户名"
+          />
+        </label>
+        <label>
+          <span>新密码</span>
+          <input
+            v-model="credentialPassword"
+            type="password"
+            autocomplete="new-password"
+            placeholder="留空则不修改密码"
+          />
+        </label>
+        <label v-if="credentialPassword">
+          <span>确认新密码</span>
+          <input
+            v-model="credentialConfirm"
+            type="password"
+            autocomplete="new-password"
+            placeholder="请再次输入新密码"
+          />
+        </label>
+        <div class="media-form__actions">
+          <button type="submit" class="glass-btn glass-btn--accent" :disabled="credentialSaving">
+            <i class="fa-solid" :class="credentialSaving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
+            <span>{{ credentialSaving ? '保存中…' : '保存账号设置' }}</span>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel settings-panel">
+      <h2>
         <i class="fa-solid fa-sliders"></i>
         登录页设置
       </h2>
@@ -411,6 +514,24 @@ onBeforeUnmount(() => {
           :disabled="settingsSaving"
           aria-label="显示登录页 girl.jpg 插画"
           @click="toggleLoginGirl"
+        >
+          <span class="switch__thumb"></span>
+        </button>
+      </div>
+      <div class="setting-row">
+        <div class="setting-row__text">
+          <strong>允许访客使用</strong>
+          <span>关闭后只有登录用户才能使用播放器和接口，未登录访问会自动跳转到登录页。</span>
+        </div>
+        <button
+          class="switch"
+          type="button"
+          role="switch"
+          :aria-checked="guestAccessEnabled"
+          :class="{ 'is-on': guestAccessEnabled }"
+          :disabled="guestAccessSaving"
+          aria-label="允许访客使用"
+          @click="toggleGuestAccess"
         >
           <span class="switch__thumb"></span>
         </button>
@@ -832,6 +953,10 @@ onBeforeUnmount(() => {
   }
 }
 
+.credential-form {
+  max-width: 480px;
+}
+
 .table-wrap {
   overflow-x: auto;
 }
@@ -992,6 +1117,10 @@ onBeforeUnmount(() => {
     color: $danger;
     background: rgba(255, 180, 171, 0.13);
   }
+}
+
+.setting-row + .setting-row {
+  margin-top: 12px;
 }
 
 .setting-row {

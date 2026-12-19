@@ -4,14 +4,16 @@ import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { printBanner } from './console.ts';
 import {
-  ADMIN_USERNAME,
-  USING_DEFAULT_CREDENTIALS,
   clearSessionCookie,
   endSession,
+  getAdminUsername,
   getAuthenticatedUser,
   getRequestToken,
+  initializeAdminAccount,
+  isInitialized,
   sessionCookie,
   startSession,
+  updateAdminCredentials,
   verifyCredentials,
 } from './auth.ts';
 import {
@@ -120,6 +122,13 @@ function requireAuth(req: IncomingMessage, res: ServerResponse) {
   return user;
 }
 
+function requireMediaAccess(req: IncomingMessage, res: ServerResponse): boolean {
+  if (getSiteSettings().guestAccessEnabled) return true;
+  if (getAuthenticatedUser(req)) return true;
+  sendJson(res, 401, { error: '当前已关闭访客使用，请先登录。' });
+  return false;
+}
+
 async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -186,6 +195,17 @@ function validateMediaPayload(
   return { title, url, kind };
 }
 
+function validateAccountPayload(body: Record<string, unknown>): { username: string; password: string } {
+  const username = asString(body.username);
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!username) throw new HttpError(400, '请输入用户名');
+  if (username.length > 64) throw new HttpError(400, '用户名不能超过 64 个字符');
+  if (!password) throw new HttpError(400, '请输入密码');
+  if (password.length < 4) throw new HttpError(400, '密码至少需要 4 位');
+  if (password.length > 128) throw new HttpError(400, '密码不能超过 128 位');
+  return { username, password };
+}
+
 function validateHistoryPayload(body: Record<string, unknown>) {
   const title = asString(body.title);
   const url = asString(body.url);
@@ -224,6 +244,52 @@ function handleApi(req: IncomingMessage, res: ServerResponse, requestUrl: URL): 
     return true;
   }
 
+  if (pathname === '/api/auth/status') {
+    if (req.method !== 'GET') {
+      sendJson(res, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    sendJson(res, 200, {
+      initialized: isInitialized(),
+      guestAccessEnabled: getSiteSettings().guestAccessEnabled,
+      authenticated: getAuthenticatedUser(req) !== null,
+    });
+    return true;
+  }
+
+  if (pathname === '/api/auth/setup') {
+    if (req.method !== 'POST') {
+      sendJson(res, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    void (async () => {
+      try {
+        const body = await readJsonBody(req);
+        if (isInitialized()) {
+          throw new HttpError(409, '管理员账号已经初始化，请直接登录。');
+        }
+        const input = validateAccountPayload(body);
+        const account = initializeAdminAccount(input.username, input.password);
+        const session = startSession(account.username);
+        sendJson(
+          res,
+          201,
+          {
+            initialized: true,
+            authenticated: true,
+            username: session.username,
+            token: session.token,
+            expiresAt: session.expiresAt,
+          },
+          { 'set-cookie': sessionCookie(session.token) },
+        );
+      } catch (error) {
+        sendApiError(res, error);
+      }
+    })();
+    return true;
+  }
+
   if (pathname === '/api/auth/login') {
     if (req.method !== 'POST') {
       sendJson(res, 405, { error: 'Method not allowed' });
@@ -233,9 +299,12 @@ function handleApi(req: IncomingMessage, res: ServerResponse, requestUrl: URL): 
       try {
         const body = await readJsonBody(req);
         const username = asString(body.username);
-        const password = asString(body.password);
+        const password = typeof body.password === 'string' ? body.password : '';
         if (!username || !password) {
           throw new HttpError(400, '请输入用户名和密码');
+        }
+        if (!isInitialized()) {
+          throw new HttpError(409, '系统尚未初始化管理员账号，请先完成初始化设置。');
         }
         if (!verifyCredentials(username, password)) {
           throw new HttpError(401, '用户名或密码错误');
@@ -245,6 +314,7 @@ function handleApi(req: IncomingMessage, res: ServerResponse, requestUrl: URL): 
           res,
           200,
           {
+            initialized: true,
             authenticated: true,
             username: session.username,
             token: session.token,
@@ -252,6 +322,40 @@ function handleApi(req: IncomingMessage, res: ServerResponse, requestUrl: URL): 
           },
           { 'set-cookie': sessionCookie(session.token) },
         );
+      } catch (error) {
+        sendApiError(res, error);
+      }
+    })();
+    return true;
+  }
+
+  if (pathname === '/api/auth/credentials') {
+    if (req.method !== 'PUT' && req.method !== 'PATCH') {
+      sendJson(res, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    if (!requireAuth(req, res)) return true;
+    void (async () => {
+      try {
+        const body = await readJsonBody(req);
+        if (!isInitialized()) {
+          throw new HttpError(409, '管理员账号尚未初始化。');
+        }
+        const username = asString(body.username);
+        if (!username) throw new HttpError(400, '请输入用户名');
+        if (username.length > 64) throw new HttpError(400, '用户名不能超过 64 个字符');
+        const rawPassword = body.newPassword !== undefined ? body.newPassword : body.password;
+        let newPassword: string | undefined;
+        if (rawPassword !== undefined && rawPassword !== null && rawPassword !== '') {
+          if (typeof rawPassword !== 'string') {
+            throw new HttpError(400, '密码格式无效');
+          }
+          if (rawPassword.length < 4) throw new HttpError(400, '密码至少需要 4 位');
+          if (rawPassword.length > 128) throw new HttpError(400, '密码不能超过 128 位');
+          newPassword = rawPassword;
+        }
+        const updated = updateAdminCredentials({ username, newPassword });
+        sendJson(res, 200, { username: updated.username });
       } catch (error) {
         sendApiError(res, error);
       }
@@ -277,7 +381,11 @@ function handleApi(req: IncomingMessage, res: ServerResponse, requestUrl: URL): 
     }
     const user = getAuthenticatedUser(req);
     if (!user) {
-      sendJson(res, 401, { authenticated: false, error: '未登录或会话已过期。' });
+      sendJson(res, 401, {
+        authenticated: false,
+        initialized: isInitialized(),
+        error: '未登录或会话已过期。',
+      });
       return true;
     }
     sendJson(res, 200, { authenticated: true, username: user.username });
@@ -289,6 +397,7 @@ function handleApi(req: IncomingMessage, res: ServerResponse, requestUrl: URL): 
       sendJson(res, 405, { error: 'Method not allowed' });
       return true;
     }
+    if (!requireMediaAccess(req, res)) return true;
     const id = requestUrl.searchParams.get('id');
     const target = requestUrl.searchParams.get('url');
     let input: string;
@@ -333,6 +442,7 @@ function handleApi(req: IncomingMessage, res: ServerResponse, requestUrl: URL): 
 
   if (pathname === '/api/media') {
     if (req.method === 'GET') {
+      if (!requireMediaAccess(req, res)) return true;
       sendJson(res, 200, { items: listMedia() });
       return true;
     }
@@ -392,6 +502,7 @@ function handleApi(req: IncomingMessage, res: ServerResponse, requestUrl: URL): 
       return true;
     }
     if (req.method === 'POST') {
+      if (!requireMediaAccess(req, res)) return true;
       void (async () => {
         try {
           const body = await readJsonBody(req);
@@ -445,14 +556,26 @@ function handleApi(req: IncomingMessage, res: ServerResponse, requestUrl: URL): 
       void (async () => {
         try {
           const body = await readJsonBody(req);
-          const raw = body.loginGirlEnabled;
-          if (typeof raw !== 'boolean') {
-            throw new HttpError(400, 'loginGirlEnabled must be a boolean');
-          }
           const current = getSiteSettings();
+          const updates: Partial<typeof current> = {};
+          if (body.loginGirlEnabled !== undefined) {
+            if (typeof body.loginGirlEnabled !== 'boolean') {
+              throw new HttpError(400, 'loginGirlEnabled must be a boolean');
+            }
+            updates.loginGirlEnabled = body.loginGirlEnabled;
+          }
+          if (body.guestAccessEnabled !== undefined) {
+            if (typeof body.guestAccessEnabled !== 'boolean') {
+              throw new HttpError(400, 'guestAccessEnabled must be a boolean');
+            }
+            updates.guestAccessEnabled = body.guestAccessEnabled;
+          }
+          if (Object.keys(updates).length === 0) {
+            throw new HttpError(400, 'No settings provided');
+          }
           const updated = updateSiteSettings({
             ...current,
-            loginGirlEnabled: raw,
+            ...updates,
           });
           sendJson(res, 200, updated);
         } catch (error) {
@@ -466,6 +589,7 @@ function handleApi(req: IncomingMessage, res: ServerResponse, requestUrl: URL): 
   }
 
   if (pathname === '/api/stream') {
+    if (!requireMediaAccess(req, res)) return true;
     void handleStream(req, res, requestUrl);
     return true;
   }
@@ -475,6 +599,7 @@ function handleApi(req: IncomingMessage, res: ServerResponse, requestUrl: URL): 
       sendJson(res, 405, { error: 'Method not allowed' });
       return true;
     }
+    if (!requireMediaAccess(req, res)) return true;
     void (async () => {
       try {
         if (!(await isFfmpegAvailable())) {
@@ -494,6 +619,7 @@ function handleApi(req: IncomingMessage, res: ServerResponse, requestUrl: URL): 
       sendJson(res, 405, { error: 'Method not allowed' });
       return true;
     }
+    if (!requireMediaAccess(req, res)) return true;
 
     const id = requestUrl.searchParams.get('id');
     const target = requestUrl.searchParams.get('url');
@@ -710,8 +836,7 @@ server.listen(PORT, HOST, () => {
     host: HOST,
     dbPath,
     clientReady: existsSync(join(clientDir, 'index.html')),
-    adminUsername: ADMIN_USERNAME,
-    usingDefaultCredentials: USING_DEFAULT_CREDENTIALS,
+    adminUsername: getAdminUsername(),
   });
 });
 

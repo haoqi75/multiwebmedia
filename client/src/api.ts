@@ -28,13 +28,21 @@ export interface Stats {
 
 export interface SessionInfo {
   authenticated: boolean;
+  initialized?: boolean;
   username: string;
   token?: string;
   expiresAt?: string;
 }
 
+export interface AuthStatus {
+  initialized: boolean;
+  guestAccessEnabled: boolean;
+  authenticated: boolean;
+}
+
 export interface SiteSettings {
   loginGirlEnabled: boolean;
+  guestAccessEnabled: boolean;
 }
 
 export class ApiError extends Error {
@@ -72,10 +80,31 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+export async function getAuthStatus(): Promise<AuthStatus> {
+  return request<AuthStatus>('/api/auth/status');
+}
+
+export async function setupAdmin(username: string, password: string): Promise<SessionInfo> {
+  return request<SessionInfo>('/api/auth/setup', {
+    method: 'POST',
+    body: JSON.stringify({ username, password }),
+  });
+}
+
 export async function login(username: string, password: string): Promise<SessionInfo> {
   return request<SessionInfo>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({ username, password }),
+  });
+}
+
+export async function updateCredentials(input: {
+  username: string;
+  newPassword?: string;
+}): Promise<{ username: string }> {
+  return request<{ username: string }>('/api/auth/credentials', {
+    method: 'PUT',
+    body: JSON.stringify(input),
   });
 }
 
@@ -152,7 +181,7 @@ export async function fetchSettings(): Promise<SiteSettings> {
   return request<SiteSettings>('/api/settings');
 }
 
-export async function updateSettings(input: SiteSettings): Promise<SiteSettings> {
+export async function updateSettings(input: Partial<SiteSettings>): Promise<SiteSettings> {
   return request<SiteSettings>('/api/settings', {
     method: 'PUT',
     body: JSON.stringify(input),

@@ -39,6 +39,13 @@ export interface SessionRecord {
 
 export interface SiteSettings {
   loginGirlEnabled: boolean;
+  guestAccessEnabled: boolean;
+}
+
+export interface AdminAccountRecord {
+  username: string;
+  passwordHash: string;
+  passwordSalt: string;
 }
 
 type SqlParam = string | number | null;
@@ -91,6 +98,14 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (${NOW_SQL})
+  );
+
+  CREATE TABLE IF NOT EXISTS admin_account (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    username TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    password_salt TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT (${NOW_SQL})
   );
 `);
@@ -212,23 +227,79 @@ export function clearHistory(): number {
 }
 
 const LOGIN_GIRL_KEY = 'login_girl_enabled';
+const GUEST_ACCESS_KEY = 'guest_access_enabled';
 
-export function getSiteSettings(): SiteSettings {
-  const row = get<{ value: string }>('SELECT value FROM settings WHERE key = ?', LOGIN_GIRL_KEY);
-  return {
-    loginGirlEnabled: row ? row.value !== '0' && row.value !== 'false' : true,
-  };
+function getBooleanSetting(key: string, defaultValue: boolean): boolean {
+  const row = get<{ value: string }>('SELECT value FROM settings WHERE key = ?', key);
+  if (!row) return defaultValue;
+  return row.value !== '0' && row.value !== 'false';
 }
 
-export function updateSiteSettings(input: SiteSettings): SiteSettings {
+function setBooleanSetting(key: string, value: boolean): void {
   run(
     `INSERT INTO settings (key, value)
      VALUES (?, ?)
      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = ${NOW_SQL}`,
-    LOGIN_GIRL_KEY,
-    input.loginGirlEnabled ? '1' : '0',
+    key,
+    value ? '1' : '0',
   );
+}
+
+export function getSiteSettings(): SiteSettings {
+  return {
+    loginGirlEnabled: getBooleanSetting(LOGIN_GIRL_KEY, true),
+    guestAccessEnabled: getBooleanSetting(GUEST_ACCESS_KEY, true),
+  };
+}
+
+export function updateSiteSettings(input: SiteSettings): SiteSettings {
+  setBooleanSetting(LOGIN_GIRL_KEY, input.loginGirlEnabled);
+  setBooleanSetting(GUEST_ACCESS_KEY, input.guestAccessEnabled);
   return getSiteSettings();
+}
+
+export function getAdminAccount(): AdminAccountRecord | null {
+  return get<AdminAccountRecord>(
+    `SELECT username,
+            password_hash AS passwordHash,
+            password_salt AS passwordSalt
+     FROM admin_account
+     WHERE id = 1`,
+  );
+}
+
+export function createAdminAccount(input: {
+  username: string;
+  passwordHash: string;
+  passwordSalt: string;
+}): void {
+  run(
+    `INSERT INTO admin_account (id, username, password_hash, password_salt)
+     VALUES (1, ?, ?, ?)`,
+    input.username,
+    input.passwordHash,
+    input.passwordSalt,
+  );
+}
+
+export function updateAdminAccount(input: {
+  username: string;
+  passwordHash: string;
+  passwordSalt: string;
+}): void {
+  run(
+    `UPDATE admin_account
+     SET username = ?, password_hash = ?, password_salt = ?, updated_at = ${NOW_SQL}
+     WHERE id = 1`,
+    input.username,
+    input.passwordHash,
+    input.passwordSalt,
+  );
+}
+
+export function updateSessionUsernames(oldUsername: string, newUsername: string): void {
+  if (oldUsername === newUsername) return;
+  run('UPDATE sessions SET username = ? WHERE username = ?', newUsername, oldUsername);
 }
 
 export function createSession(token: string, username: string, ttlMs: number): SessionRecord {

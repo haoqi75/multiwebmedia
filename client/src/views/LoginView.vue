@@ -2,32 +2,64 @@
 import { onMounted, ref } from 'vue';
 import BrandMark from '../components/BrandMark.vue';
 import ThemeToggle from '../components/ThemeToggle.vue';
-import { fetchPublicSettings, getMe, login } from '../api';
+import {
+  ApiError,
+  fetchPublicSettings,
+  getAuthStatus,
+  getMe,
+  login,
+  setupAdmin,
+} from '../api';
+
+const props = defineProps<{
+  next?: string;
+}>();
 
 const username = ref('');
 const password = ref('');
+const confirmPassword = ref('');
+const initialized = ref(true);
+const checking = ref(true);
 const submitting = ref(false);
 const error = ref('');
 const showHero = ref(true);
 
 function nextLocation(): string {
-  const next = new URLSearchParams(window.location.search).get('next');
+  const next = props.next ?? new URLSearchParams(window.location.search).get('next');
   if (next && next.startsWith('/') && !next.startsWith('//')) return next;
   return '/admin';
 }
 
 async function submit() {
   error.value = '';
-  if (!username.value.trim() || !password.value) {
+  const cleanUsername = username.value.trim();
+  if (!cleanUsername || !password.value) {
     error.value = '请输入用户名和密码。';
     return;
   }
+  if (!initialized.value) {
+    if (password.value.length < 4) {
+      error.value = '密码至少需要 4 位。';
+      return;
+    }
+    if (password.value !== confirmPassword.value) {
+      error.value = '两次输入的密码不一致。';
+      return;
+    }
+  }
   submitting.value = true;
   try {
-    await login(username.value.trim(), password.value);
+    if (initialized.value) {
+      await login(cleanUsername, password.value);
+    } else {
+      await setupAdmin(cleanUsername, password.value);
+    }
     window.location.href = nextLocation();
   } catch (err) {
-    error.value = err instanceof Error ? err.message : '登录失败';
+    if (err instanceof ApiError && err.status === 409) {
+      initialized.value = err.message.includes('尚未初始化') ? false : true;
+    }
+    error.value = err instanceof Error ? err.message : initialized.value ? '登录失败' : '初始化失败';
   } finally {
     submitting.value = false;
   }
@@ -40,6 +72,16 @@ onMounted(async () => {
     })
     .catch(() => undefined);
 
+  try {
+    const status = await getAuthStatus();
+    initialized.value = status.initialized;
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : '无法获取初始化状态。';
+  } finally {
+    checking.value = false;
+  }
+
+  if (!initialized.value) return;
   try {
     const session = await getMe();
     if (session.authenticated) {
@@ -87,8 +129,8 @@ onMounted(async () => {
         <div class="brand">
           <BrandMark />
           <div>
-            <h1>管理员登录</h1>
-            <p>MultiWebMedia 后台管理</p>
+            <h1>{{ initialized ? '管理员登录' : '初始化管理员' }}</h1>
+            <p>{{ initialized ? 'MultiWebMedia 后台管理' : '首次使用请设置管理员账号' }}</p>
           </div>
         </div>
 
@@ -116,8 +158,22 @@ onMounted(async () => {
                 v-model="password"
                 type="password"
                 name="password"
-                autocomplete="current-password"
-                placeholder="请输入密码"
+                :autocomplete="initialized ? 'current-password' : 'new-password'"
+                :placeholder="initialized ? '请输入密码' : '请设置密码（至少 4 位）'"
+              />
+            </span>
+          </label>
+
+          <label v-if="!initialized" class="field">
+            <span class="field__label">确认密码</span>
+            <span class="field__control">
+              <i class="fa-solid fa-lock"></i>
+              <input
+                v-model="confirmPassword"
+                type="password"
+                name="confirmPassword"
+                autocomplete="new-password"
+                placeholder="请再次输入密码"
               />
             </span>
           </label>
@@ -127,17 +183,24 @@ onMounted(async () => {
             <span>{{ error }}</span>
           </p>
 
-          <button class="login-btn" type="submit" :disabled="submitting">
-            <i class="fa-solid" :class="submitting ? 'fa-spinner fa-spin' : 'fa-right-to-bracket'"></i>
-            <span>{{ submitting ? '登录中…' : '登录' }}</span>
+          <button class="login-btn" type="submit" :disabled="submitting || checking">
+            <i
+              class="fa-solid"
+              :class="submitting ? 'fa-spinner fa-spin' : initialized ? 'fa-right-to-bracket' : 'fa-user-plus'"
+            ></i>
+            <span v-if="checking">检查中…</span>
+            <span v-else-if="submitting">{{ initialized ? '登录中…' : '初始化中…' }}</span>
+            <span v-else>{{ initialized ? '登录' : '初始化并登录' }}</span>
           </button>
         </form>
 
         <div class="login-hint">
           <i class="fa-solid fa-circle-info"></i>
-          <span>
-            会话通过 HttpOnly Cookie 保存；管理员账号由后端
-            <code>ADMIN_USERNAME</code> / <code>ADMIN_PASSWORD</code> 配置。
+          <span v-if="initialized">
+            会话通过 HttpOnly Cookie 保存；管理员账号与密码保存在 SQLite 数据库中，可在后台管理页面修改。
+          </span>
+          <span v-else>
+            首次使用需要初始化管理员账号；用户名与密码将加密保存到 SQLite 数据库中，无需配置环境变量。
           </span>
         </div>
       </main>

@@ -98,12 +98,11 @@ export interface BannerOptions {
   host: string;
   dbPath: string;
   clientReady: boolean;
-  adminUsername: string;
-  usingDefaultCredentials: boolean;
+  adminUsername: string | null;
 }
 
 function printCompact(options: BannerOptions, columns: number, rows: number, lan: string[]): void {
-  const { port, host, dbPath, clientReady, adminUsername, usingDefaultCredentials } = options;
+  const { port, host, dbPath, clientReady, adminUsername } = options;
   const localUrl = `http://localhost:${port}`;
   const width = Math.max(12, columns - 1);
   const shortDb = shortenPath(dbPath);
@@ -128,12 +127,12 @@ function printCompact(options: BannerOptions, columns: number, rows: number, lan
   out(
     `${paint('▸', VIOLET)} ${paint('接口', GRAY)} ${paint('/api/health', GRAY)} ${paint('·', GRAY)} ${paint('/api/media', GRAY)} ${paint('·', GRAY)} ${paint('/api/stream', GRAY)}`,
   );
-  if (usingDefaultCredentials) {
-    out(
-      `${paint('▸', YELLOW)} ${paint('管理员', GRAY)} ${paint(adminUsername, WHITE)} ${paint('· 默认密码 admin123，请配置环境变量', YELLOW)}`,
-    );
-  } else {
+  if (adminUsername) {
     out(`${paint('▸', VIOLET)} ${paint('管理员', GRAY)} ${paint(adminUsername, WHITE)}`);
+  } else {
+    out(
+      `${paint('▸', YELLOW)} ${paint('管理员', GRAY)} ${paint('尚未初始化，请访问 /login 创建账号', YELLOW)}`,
+    );
   }
   out(`${paint('▸', YELLOW)} ${paint('SQL', GRAY)} ${paint(shortDb, WHITE)}`);
   out(
@@ -143,7 +142,7 @@ function printCompact(options: BannerOptions, columns: number, rows: number, lan
 }
 
 export function printBanner(options: BannerOptions): void {
-  const { port, host, dbPath, clientReady, adminUsername, usingDefaultCredentials } = options;
+  const { port, host, dbPath, clientReady, adminUsername } = options;
   const columns = process.stdout.columns || 80;
   const rows = process.stdout.rows || 24;
   const localUrl = `http://localhost:${port}`;
@@ -163,15 +162,14 @@ export function printBanner(options: BannerOptions): void {
       ),
       `${paint('▸', VIOLET)} ${paint('后台管理', GRAY)}  ${paint(`${localUrl}/admin`, CYAN)}`,
       `${paint('▸', VIOLET)} ${paint('登录页面', GRAY)}  ${paint(`${localUrl}/login`, CYAN)}`,
-      `${paint('▸', VIOLET)} ${paint('管理员', GRAY)}    ${paint(adminUsername, WHITE)}`,
-      ...(usingDefaultCredentials
-        ? [
-            `${paint('▸', YELLOW)} ${paint('默认密码', GRAY)}  ${paint(
-              'admin123（请设置 ADMIN_USERNAME / ADMIN_PASSWORD）',
+      ...(adminUsername
+        ? [`${paint('▸', VIOLET)} ${paint('管理员', GRAY)}    ${paint(adminUsername, WHITE)}`]
+        : [
+            `${paint('▸', YELLOW)} ${paint('管理员', GRAY)}    ${paint(
+              '尚未初始化，请访问 /login 创建账号',
               YELLOW,
             )}`,
-          ]
-        : []),
+          ]),
       `${paint('▸', VIOLET)} ${paint('健康检查', GRAY)}  ${paint(`${localUrl}/api/health`, GRAY)}`,
       `${paint('▸', VIOLET)} ${paint('媒体接口', GRAY)}  ${paint(`${localUrl}/api/media`, GRAY)}`,
       `${paint('▸', VIOLET)} ${paint('流代理', GRAY)}    ${paint(`${localUrl}/api/stream?url=...`, GRAY)}`,

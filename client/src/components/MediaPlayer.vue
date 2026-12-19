@@ -17,6 +17,17 @@ let loadSeq = 0;
 let transcodePendingFor: string | null = null;
 let pendingTranscodeSeek: number | null = null;
 let durationProbeFor: string | null = null;
+let pendingPlay = false;
+let readinessTimer: ReturnType<typeof setTimeout> | undefined;
+let hasAudioTrack: boolean | null | undefined;
+
+type ExtendedVideoElement = HTMLVideoElement & {
+  webkitVideoDecodedByteCount?: number;
+  webkitAudioDecodedByteCount?: number;
+  mozHasAudio?: boolean;
+  audioTracks?: { length: number };
+  captureStream?: () => MediaStream;
+};
 
 const playerShell = ref<HTMLElement | null>(null);
 const mediaEl = ref<HTMLVideoElement | null>(null);
@@ -73,8 +84,18 @@ function formatTime(seconds: number): string {
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+function clearReadinessTimer() {
+  if (readinessTimer !== undefined) {
+    clearTimeout(readinessTimer);
+    readinessTimer = undefined;
+  }
+}
+
 function resetState() {
   startedReported = false;
+  pendingPlay = false;
+  hasAudioTrack = undefined;
+  clearReadinessTimer();
   playing.value = false;
   waiting.value = false;
   currentTime.value = 0;
@@ -133,8 +154,106 @@ function syncDuration(el: HTMLVideoElement) {
   // Keep the last known valid duration while the stream is still loading.
 }
 
+function detectAudioTrack(el: ExtendedVideoElement): boolean | null {
+  if (typeof el.mozHasAudio === 'boolean') return el.mozHasAudio;
+  if (el.audioTracks && typeof el.audioTracks.length === 'number') {
+    return el.audioTracks.length > 0;
+  }
+  if (typeof el.captureStream === 'function') {
+    try {
+      const stream = el.captureStream();
+      const hasAudio = stream.getAudioTracks().length > 0;
+      for (const track of stream.getTracks()) track.stop();
+      return hasAudio;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function isMediaReadyToPlay(el: HTMLVideoElement, item: MediaItem): boolean {
+  if (el.readyState < 2) return false;
+  if (item.kind === 'audio') return true;
+  if (el.videoWidth <= 0 || el.videoHeight <= 0) return false;
+
+  const extended = el as ExtendedVideoElement;
+  if (
+    typeof extended.webkitVideoDecodedByteCount === 'number' &&
+    extended.webkitVideoDecodedByteCount <= 0
+  ) {
+    return false;
+  }
+  if (hasAudioTrack === undefined || hasAudioTrack === null) {
+    hasAudioTrack = detectAudioTrack(extended);
+  }
+  if (
+    hasAudioTrack === true &&
+    typeof extended.webkitAudioDecodedByteCount === 'number' &&
+    extended.webkitAudioDecodedByteCount <= 0
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function scheduleReadinessCheck() {
+  if (readinessTimer !== undefined || !pendingPlay) return;
+  readinessTimer = setTimeout(() => {
+    readinessTimer = undefined;
+    const el = mediaEl.value;
+    const item = props.item;
+    if (!pendingPlay || !el || !item) return;
+    if (isMediaReadyToPlay(el, item)) {
+      requestPlayback();
+    } else {
+      scheduleReadinessCheck();
+    }
+  }, 50);
+}
+
+function requestPlayback() {
+  const el = mediaEl.value;
+  const item = props.item;
+  if (!el || !item) return;
+  if (!isMediaReadyToPlay(el, item)) {
+    pendingPlay = true;
+    waiting.value = true;
+    if (el.networkState === HTMLMediaElement.NETWORK_EMPTY) {
+      el.load();
+    }
+    scheduleReadinessCheck();
+    return;
+  }
+  clearReadinessTimer();
+  pendingPlay = false;
+  void el.play().catch(() => {
+    pendingPlay = false;
+    waiting.value = false;
+    playing.value = false;
+  });
+}
+
+function onMediaReady() {
+  const el = mediaEl.value;
+  const item = props.item;
+  if (!el || !item) return;
+  if (!pendingPlay) {
+    if (el.paused && el.readyState >= 2 && waiting.value) waiting.value = false;
+    return;
+  }
+  if (isMediaReadyToPlay(el, item)) {
+    requestPlayback();
+  } else {
+    scheduleReadinessCheck();
+  }
+}
+
 async function applySource(src: string, autoplay: boolean) {
   const seq = ++loadSeq;
+  pendingPlay = autoplay;
+  hasAudioTrack = undefined;
+  clearReadinessTimer();
   resolvedSrc.value = src;
   await nextTick();
   if (seq !== loadSeq) return;
@@ -145,12 +264,12 @@ async function applySource(src: string, autoplay: boolean) {
   el.muted = muted.value;
   el.playbackRate = playbackRate.value;
   el.load();
-  if (autoplay) {
-    try {
-      await el.play();
-    } catch {
-      // Autoplay may be rejected; the user can press play.
-    }
+  if (pendingPlay) {
+    waiting.value = true;
+    scheduleReadinessCheck();
+  }
+  if (el.readyState >= 2) {
+    onMediaReady();
   }
 }
 
@@ -208,6 +327,10 @@ async function uploadLocalForTranscode(item: MediaItem): Promise<string> {
 async function startTranscode(item: MediaItem, startAt = 0, autoplay = true) {
   if (transcodePendingFor === item.id) return;
   transcodePendingFor = item.id;
+  pendingPlay = false;
+  clearReadinessTimer();
+  const currentEl = mediaEl.value;
+  if (currentEl) currentEl.pause();
   waiting.value = true;
   errorMessage.value = '';
   pendingTranscodeSeek = null;
@@ -263,13 +386,16 @@ function togglePlay() {
   const el = mediaEl.value;
   if (!el || !props.item) return;
   if (el.paused) {
-    void el.play().catch(() => undefined);
+    requestPlayback();
   } else {
+    pendingPlay = false;
+    clearReadinessTimer();
     el.pause();
   }
 }
 
 function onPlay() {
+  pendingPlay = false;
   playing.value = true;
   errorMessage.value = '';
   if (!startedReported) {
@@ -280,7 +406,7 @@ function onPlay() {
 
 function onPause() {
   playing.value = false;
-  waiting.value = false;
+  if (!pendingPlay && !transcodePendingFor) waiting.value = false;
 }
 
 function onWaiting() {
@@ -288,6 +414,8 @@ function onWaiting() {
 }
 
 function onPlaying() {
+  pendingPlay = false;
+  clearReadinessTimer();
   waiting.value = false;
   playing.value = true;
   errorMessage.value = '';
@@ -329,18 +457,23 @@ function onLoadedMetadata() {
   syncDuration(el);
   maybeProbeDuration(el);
   const item = props.item;
+  if (!item) return;
+  if (item.kind === 'video' && hasAudioTrack === undefined) {
+    hasAudioTrack = detectAudioTrack(el as ExtendedVideoElement);
+  }
   if (
-    item &&
     item.kind === 'video' &&
     !usingTranscode.value &&
-    el.videoWidth === 0 &&
+    (el.videoWidth === 0 || el.videoHeight === 0) &&
     transcodePendingFor !== item.id
   ) {
-    void startTranscode(item, 0, true);
+    startTranscode(item, 0, true).catch(() => undefined);
   }
 }
 
 function onEnded() {
+  pendingPlay = false;
+  clearReadinessTimer();
   playing.value = false;
   emit('ended');
 }
@@ -349,9 +482,13 @@ function onError() {
   const item = props.item;
   if (!item) return;
   if (!usingTranscode.value && transcodePendingFor !== item.id) {
+    pendingPlay = false;
+    clearReadinessTimer();
     void startTranscode(item, transcodeBase.value, true);
     return;
   }
+  pendingPlay = false;
+  clearReadinessTimer();
   waiting.value = false;
   playing.value = false;
   errorMessage.value = usingTranscode.value
@@ -449,6 +586,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  clearReadinessTimer();
   window.removeEventListener('fullscreenchange', onFullscreenChange);
 });
 
@@ -461,7 +599,7 @@ defineExpose({ togglePlay });
       <video
         ref="videoEl"
         class="media"
-        preload="metadata"
+        preload="auto"
         playsinline
         :src="resolvedSrc || undefined"
         @click="togglePlay"
@@ -469,6 +607,9 @@ defineExpose({ togglePlay });
         @pause="onPause"
         @playing="onPlaying"
         @waiting="onWaiting"
+        @loadeddata="onMediaReady"
+        @canplay="onMediaReady"
+        @progress="onMediaReady"
         @timeupdate="onTimeUpdate"
         @loadedmetadata="onLoadedMetadata"
         @durationchange="onDurationChange"

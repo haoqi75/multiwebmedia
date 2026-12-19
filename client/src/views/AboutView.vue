@@ -108,7 +108,7 @@ const runModes = [
         </div>
       </div>
       <div class="hero__logo">
-        <img src="/logo.jpg" alt="MultiWebMedia 网络多功能播放器" />
+        <img src="/README-logo.jpg" alt="MultiWebMedia 网络多功能播放器" />
       </div>
     </section>
 

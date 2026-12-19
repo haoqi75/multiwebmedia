@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import PlayerView from './views/PlayerView.vue';
 import AdminView from './views/AdminView.vue';
 import LoginView from './views/LoginView.vue';
 import AboutView from './views/AboutView.vue';
 import SplashScreen from './components/SplashScreen.vue';
+import { getAuthStatus } from './api';
 
 const pathname = window.location.pathname;
+const isLoginPath = pathname.startsWith('/login');
 const view = pathname.startsWith('/admin')
   ? AdminView
-  : pathname.startsWith('/login')
+  : isLoginPath
     ? LoginView
     : pathname.startsWith('/about')
       ? AboutView
@@ -31,9 +33,48 @@ function shouldShowSplash() {
 }
 
 const showSplash = ref(shouldShowSplash());
+const accessState = ref<'loading' | 'ready' | 'login'>('loading');
+const nextPath = ref('');
+
+onMounted(async () => {
+  try {
+    const status = await getAuthStatus();
+    if (!status.initialized) {
+      if (isLoginPath) {
+        accessState.value = 'ready';
+      } else {
+        nextPath.value = pathname + window.location.search;
+        accessState.value = 'login';
+      }
+      return;
+    }
+    if (!status.guestAccessEnabled && !status.authenticated && !isLoginPath) {
+      nextPath.value = pathname + window.location.search;
+      accessState.value = 'login';
+      return;
+    }
+    accessState.value = 'ready';
+  } catch {
+    accessState.value = 'ready';
+  }
+});
 </script>
 
 <template>
   <SplashScreen v-if="showSplash" @done="showSplash = false" />
-  <component :is="view" />
+  <LoginView v-if="accessState === 'login'" :next="nextPath" />
+  <component :is="view" v-else-if="accessState === 'ready'" />
+  <div v-else class="app-loading" aria-label="加载中">
+    <i class="fa-solid fa-spinner fa-spin"></i>
+  </div>
 </template>
+
+<style scoped>
+.app-loading {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  color: var(--mwm-accent);
+  font-size: 26px;
+}
+</style>

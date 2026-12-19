@@ -18,10 +18,15 @@ async function login(): Promise<{ token: string; cookie: string }> {
 }
 
 beforeAll(async () => {
-  server = await startTestServer({
-    ADMIN_USERNAME: USERNAME,
-    ADMIN_PASSWORD: PASSWORD,
+  server = await startTestServer();
+  const setup = await fetch(`${server.baseUrl}/api/auth/setup`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: USERNAME, password: PASSWORD }),
   });
+  if (setup.status !== 201) {
+    throw new Error(`Failed to initialize test admin: ${setup.status} ${await setup.text()}`);
+  }
 });
 
 afterAll(async () => {
