@@ -1,61 +1,34 @@
 <script setup lang="ts">
+import { computed } from 'vue';
+import MarkdownIt from 'markdown-it';
 import BrandMark from '../components/BrandMark.vue';
+import LanguageToggle from '../components/LanguageToggle.vue';
 import MobileNav from '../components/MobileNav.vue';
 import ThemeToggle from '../components/ThemeToggle.vue';
+import { locale, t } from '../lang';
 
-const version = __APP_VERSION__;
-const repoUrl = 'https://github.com/haoqi75/multiwebmedia';
+const md = new MarkdownIt({
+  html: true,
+  linkify: true,
+  breaks: false,
+});
 
-const features = [
-  {
-    icon: 'fa-solid fa-photo-film',
-    title: '视频与音频播放',
-    desc: '支持网络媒体地址与本地文件播放，提供进度拖动、音量、倍速、全屏与播放列表。',
-  },
-  {
-    icon: 'fa-solid fa-cloud-arrow-down',
-    title: '网络流代理',
-    desc: '后端代理远程媒体并透传 Range 请求，改善跨域限制与拖动体验。',
-  },
-  {
-    icon: 'fa-solid fa-database',
-    title: 'SQL 媒体库',
-    desc: '使用 SQLite 保存媒体库、播放历史、管理员会话与站点设置。',
-  },
-  {
-    icon: 'fa-solid fa-sliders',
-    title: '后台管理',
-    desc: '登录后管理媒体条目、查看播放统计与记录，并控制登录页插画开关。',
-  },
-  {
-    icon: 'fa-solid fa-moon',
-    title: '浅色 / 深色主题',
-    desc: 'iOS 透明玻璃质感结合 Material 风格 Token，主题偏好本地持久化。',
-  },
-  {
-    icon: 'fa-solid fa-wand-magic-sparkles',
-    title: '娘化启动动画',
-    desc: '首次进入页面时展示基于 Init.png 的启动加载动画，支持减少动效偏好。',
-  },
-];
+// README 中的本地资源引用在应用内需要映射到由 public/ 提供的路径。
+function resolveAsset(src: string): string {
+  if (src === 'images/README-logo.jpg') return '/README-logo.jpg';
+  if (src.startsWith('public/')) return `/${src.slice('public/'.length)}`;
+  if (src.startsWith('images/')) return `/images/${src.slice('images/'.length)}`;
+  return src;
+}
 
-const techStack = [
-  { icon: 'fa-brands fa-vuejs', name: 'Vue 3', color: '#42b883' },
-  { icon: 'fa-solid fa-bolt', name: 'Vite', color: '#646cff' },
-  { icon: 'fa-brands fa-js', name: 'TypeScript', color: '#3178c6' },
-  { icon: 'fa-brands fa-sass', name: 'SCSS', color: '#cc6699' },
-  { icon: 'fa-solid fa-mug-hot', name: 'Bun', color: '#f9f1e1' },
-  { icon: 'fa-solid fa-flask', name: 'Gulp', color: '#cf4647' },
-  { icon: 'fa-solid fa-database', name: 'node:sqlite', color: '#4f8cc9' },
-  { icon: 'fa-solid fa-icons', name: 'FontAwesome', color: '#528dd7' },
-];
-
-const runModes = [
-  { icon: 'fa-solid fa-code', label: '开发调试', cmd: 'bun run dev' },
-  { icon: 'fa-solid fa-folder-tree', label: 'Standalone 构建', cmd: 'bun run build' },
-  { icon: 'fa-solid fa-box-archive', label: '单文件构建', cmd: 'bun run build:onefile' },
-  { icon: 'fa-solid fa-play', label: '生产运行', cmd: 'bun dist/server.js' },
-];
+const readmeHtml = computed(() => {
+  const source = locale.value === 'zh-CN' ? __APP_README_ZH__ : __APP_README__;
+  const rendered = md.render(source);
+  return rendered.replace(
+    /(<img\b[^>]*?\bsrc\s*=\s*)(["'])([^"']+)\2/gi,
+    (_match, prefix: string, quote: string, src: string) => `${prefix}${quote}${resolveAsset(src)}${quote}`,
+  );
+});
 </script>
 
 <template>
@@ -64,119 +37,21 @@ const runModes = [
       <div class="brand">
         <BrandMark />
         <div>
-          <h1>关于 MultiWebMedia</h1>
-          <p>网络多功能播放器</p>
+          <h1>{{ t('nav.about') }} · MultiWebMedia</h1>
+          <p>{{ t('tagline') }}</p>
         </div>
       </div>
       <div class="topbar__actions">
+        <LanguageToggle />
         <ThemeToggle />
         <a class="glass-btn glass-btn--accent" href="/">
           <i class="fa-solid fa-play"></i>
-          <span>返回播放器</span>
+          <span>{{ t('backToPlayer') }}</span>
         </a>
       </div>
     </header>
 
-    <section class="panel hero">
-      <div class="hero__copy">
-        <span class="version-pill">
-          <i class="fa-solid fa-code-branch"></i>
-          v{{ version }}
-        </span>
-        <h2>一站式网页媒体播放器</h2>
-        <p>
-          MultiWebMedia 支持播放网络地址与本地音视频文件，内置 SQL 媒体库、后台管理、会话登录、
-          浅深主题与启动加载动画，可构建为独立目录或单文件版本运行。
-        </p>
-        <div class="hero__links">
-          <a class="glass-btn glass-btn--accent" href="/">
-            <i class="fa-solid fa-circle-play"></i>
-            <span>打开播放器</span>
-          </a>
-          <a class="glass-btn" href="/admin">
-            <i class="fa-solid fa-sliders"></i>
-            <span>后台管理</span>
-          </a>
-          <a class="glass-btn" href="/login">
-            <i class="fa-solid fa-shield-halved"></i>
-            <span>管理员登录</span>
-          </a>
-          <a class="glass-btn" :href="repoUrl" target="_blank" rel="noreferrer">
-            <i class="fa-brands fa-github"></i>
-            <span>GitHub 仓库</span>
-          </a>
-        </div>
-      </div>
-      <div class="hero__logo">
-        <img src="/README-logo.jpg" alt="MultiWebMedia 网络多功能播放器" />
-      </div>
-    </section>
-
-    <div class="cards">
-      <section class="panel features-panel">
-        <h2>
-          <i class="fa-solid fa-star"></i>
-          核心功能
-        </h2>
-        <ul class="feature-list">
-          <li v-for="feature in features" :key="feature.title">
-            <span class="feature-list__icon">
-              <i :class="feature.icon"></i>
-            </span>
-            <div>
-              <strong>{{ feature.title }}</strong>
-              <p>{{ feature.desc }}</p>
-            </div>
-          </li>
-        </ul>
-      </section>
-
-      <div class="side-stack">
-        <section class="panel">
-          <h2>
-            <i class="fa-solid fa-layer-group"></i>
-            技术栈
-          </h2>
-          <div class="tech-grid">
-            <span v-for="tech in techStack" :key="tech.name" class="tech-chip">
-              <i :class="tech.icon" :style="{ color: tech.color }"></i>
-              {{ tech.name }}
-            </span>
-          </div>
-        </section>
-
-        <section class="panel">
-          <h2>
-            <i class="fa-solid fa-terminal"></i>
-            构建与运行
-          </h2>
-          <ul class="run-list">
-            <li v-for="mode in runModes" :key="mode.label">
-              <span>
-                <i :class="mode.icon"></i>
-                {{ mode.label }}
-              </span>
-              <code>{{ mode.cmd }}</code>
-            </li>
-          </ul>
-          <p class="run-note">
-            <i class="fa-solid fa-circle-info"></i>
-            构建产物无需安装 node_modules，可使用 Bun 或 Node（≥ 22.5）运行。
-          </p>
-        </section>
-      </div>
-    </div>
-
-    <footer class="footer">
-      <span>
-        <i class="fa-solid fa-heart"></i>
-        MultiWebMedia v{{ version }} · 网络多功能播放器
-      </span>
-      <a :href="repoUrl" target="_blank" rel="noreferrer">
-        <i class="fa-brands fa-github"></i>
-        github.com/haoqi75/multiwebmedia
-      </a>
-    </footer>
+    <article class="readme" v-html="readmeHtml"></article>
 
     <MobileNav />
   </div>
@@ -218,54 +93,12 @@ const runModes = [
     margin: 0;
     font-size: 22px;
     font-weight: 650;
-    letter-spacing: 0.01em;
   }
 
   p {
     margin: 2px 0 0;
     color: $text-muted;
     font-size: 13px;
-  }
-}
-
-.panel {
-  position: relative;
-  padding: 20px;
-  border: 1px solid $border-subtle;
-  border-radius: $radius-lg;
-  background:
-    $glass-highlight,
-    $bg-panel;
-  box-shadow: $glass-shadow;
-  backdrop-filter: $glass-blur;
-  -webkit-backdrop-filter: $glass-blur;
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    background: linear-gradient(130deg, rgba(255, 255, 255, 0.18), transparent 32%);
-    opacity: 0.7;
-  }
-
-  > * {
-    position: relative;
-  }
-
-  h2 {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0 0 14px;
-    font-size: 15px;
-    font-weight: 600;
-
-    > i {
-      color: $accent;
-      font-size: 14px;
-    }
   }
 }
 
@@ -281,7 +114,7 @@ const runModes = [
   border: 1px solid $border-subtle;
   background:
     linear-gradient(160deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06)),
-    $chip-bg;
+    rgba(255, 255, 255, 0.05);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
   backdrop-filter: $glass-blur;
   -webkit-backdrop-filter: $glass-blur;
@@ -292,12 +125,8 @@ const runModes = [
 
   &:hover {
     border-color: $border-strong;
-    background: $surface-soft-hover;
+    background: rgba(255, 255, 255, 0.16);
     transform: translateY(-1px);
-  }
-
-  &:active {
-    transform: scale(0.96);
   }
 
   &--accent {
@@ -312,255 +141,154 @@ const runModes = [
   }
 }
 
-.hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: 24px;
-  align-items: center;
-  padding: 28px;
-
-  &__copy {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 14px;
-
-    h2 {
-      margin: 0;
-      font-size: clamp(22px, 2.4vw, 30px);
-      font-weight: 700;
-      letter-spacing: 0.01em;
-    }
-
-    p {
-      margin: 0;
-      color: $text-muted;
-      font-size: 14px;
-      line-height: 1.75;
-    }
-  }
-
-  &__links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 9px;
-    margin-top: 4px;
-  }
-
-  &__logo {
-    overflow: hidden;
-    border-radius: $radius-md;
-    border: 1px solid $border-subtle;
-    box-shadow: 0 18px 40px rgba(2, 6, 23, 0.35);
-    background: #070b12;
-
-    img {
-      display: block;
-      width: 100%;
-      height: auto;
-    }
-  }
-}
-
-.version-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 12px;
-  border-radius: $radius-pill;
-  border: 1px solid rgba(168, 199, 250, 0.35);
-  background: rgba(168, 199, 250, 0.12);
-  color: $accent-strong;
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.cards {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  gap: 18px;
-  align-items: start;
-}
-
-.side-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.feature-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-
-  li {
-    display: flex;
-    align-items: flex-start;
-    gap: 11px;
-    padding: 12px;
-    border-radius: $radius-md;
-    border: 1px solid $border-subtle;
-    background: $surface-soft;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  }
-
-  &__icon {
-    width: 34px;
-    height: 34px;
-    flex-shrink: 0;
-    display: grid;
-    place-items: center;
-    border-radius: 11px;
-    color: $accent-strong;
-    background: rgba(168, 199, 250, 0.14);
-    border: 1px solid rgba(168, 199, 250, 0.3);
-    font-size: 13px;
-  }
-
-  strong {
-    display: block;
-    font-size: 13px;
-    font-weight: 600;
-    margin-bottom: 4px;
-  }
-
-  p {
-    margin: 0;
-    color: $text-muted;
-    font-size: 12px;
-    line-height: 1.6;
-  }
-}
-
-.tech-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 9px;
-}
-
-.tech-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 8px 12px;
-  border-radius: $radius-pill;
+.readme {
+  position: relative;
+  padding: clamp(22px, 3vw, 36px);
   border: 1px solid $border-subtle;
-  background: $surface-soft;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  font-size: 12px;
+  border-radius: $radius-lg;
+  background:
+    $glass-highlight,
+    $bg-panel;
+  box-shadow: $glass-shadow;
+  backdrop-filter: $glass-blur;
+  -webkit-backdrop-filter: $glass-blur;
+  color: $text-primary;
+  font-size: 14px;
+  line-height: 1.75;
+  overflow-wrap: break-word;
 
-  i {
-    font-size: 13px;
+  :deep(*) {
+    box-sizing: border-box;
   }
-}
 
-.run-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
+  :deep(h1),
+  :deep(h2),
+  :deep(h3),
+  :deep(h4) {
+    color: $text-primary;
+    line-height: 1.3;
+    margin: 1.4em 0 0.6em;
 
-  li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 10px 12px;
-    border-radius: 13px;
-    border: 1px solid $border-subtle;
-    background: $surface-soft;
-    font-size: 12px;
-    flex-wrap: wrap;
-
-    span {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      color: $text-muted;
-
-      i {
-        color: $accent;
-      }
-    }
-
-    code {
-      padding: 4px 8px;
-      border-radius: 8px;
-      background: $input-bg;
-      border: 1px solid $border-subtle;
-      color: $text-primary;
-      font-family: 'JetBrains Mono', 'SFMono-Regular', monospace;
-      font-size: 11px;
+    &:first-child {
+      margin-top: 0;
     }
   }
-}
 
-.run-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  margin: 12px 0 0;
-  color: $text-muted;
-  font-size: 12px;
-  line-height: 1.6;
-
-  i {
-    margin-top: 2px;
-    color: $accent;
-  }
-}
-
-.footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 4px 6px;
-  color: $text-muted;
-  font-size: 12px;
-
-  span,
-  a {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
+  :deep(h1) {
+    font-size: 1.9em;
+    font-weight: 700;
   }
 
-  a {
-    color: $text-muted;
+  :deep(h2) {
+    font-size: 1.45em;
+    font-weight: 650;
+    padding-bottom: 0.35em;
+    border-bottom: 1px solid $border-subtle;
+  }
+
+  :deep(h3) {
+    font-size: 1.2em;
+    font-weight: 600;
+  }
+
+  :deep(p) {
+    margin: 0.8em 0;
+  }
+
+  :deep(a) {
+    color: $accent-strong;
     text-decoration: none;
 
     &:hover {
-      color: $accent-strong;
+      text-decoration: underline;
     }
   }
-}
 
-@media (max-width: 960px) {
-  .hero,
-  .cards {
-    grid-template-columns: 1fr;
+  :deep(ul),
+  :deep(ol) {
+    margin: 0.7em 0;
+    padding-left: 1.6em;
   }
 
-  .feature-list {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 768px) {
-  .topbar__actions {
-    display: none;
+  :deep(li) {
+    margin: 0.25em 0;
   }
 
-  .about {
-    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  :deep(blockquote) {
+    margin: 1em 0;
+    padding: 0.6em 1em;
+    border-left: 3px solid $accent;
+    background: rgba(168, 199, 250, 0.08);
+    border-radius: 0 12px 12px 0;
+    color: $text-muted;
+
+    p {
+      margin: 0.3em 0;
+    }
+  }
+
+  :deep(code) {
+    font-family: 'JetBrains Mono', 'SFMono-Regular', 'Cascadia Code', monospace;
+    font-size: 0.86em;
+    padding: 0.12em 0.4em;
+    border-radius: 6px;
+    color: $accent-warm;
+    background: $chip-bg;
+    border: 1px solid $border-subtle;
+  }
+
+  :deep(pre) {
+    margin: 1em 0;
+    padding: 14px 16px;
+    overflow: auto;
+    border-radius: 14px;
+    border: 1px solid $border-subtle;
+    background: rgba(4, 8, 16, 0.55);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+
+    code {
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: #d7e3ff;
+      font-size: 0.85em;
+      line-height: 1.6;
+    }
+  }
+
+  :deep(hr) {
+    border: none;
+    border-top: 1px solid $border-subtle;
+    margin: 1.6em 0;
+  }
+
+  :deep(table) {
+    width: 100%;
+    margin: 1.2em 0;
+    border-collapse: collapse;
+    font-size: 0.95em;
+
+    th,
+    td {
+      padding: 8px 12px;
+      border: 1px solid $border-subtle;
+      text-align: center;
+    }
+
+    th {
+      background: rgba(168, 199, 250, 0.1);
+      color: $text-primary;
+    }
+
+    img {
+      display: inline-block;
+      max-width: 100%;
+    }
+  }
+
+  :deep(img) {
+    max-width: 100%;
+    height: auto;
   }
 }
 </style>

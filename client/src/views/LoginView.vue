@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import BrandMark from '../components/BrandMark.vue';
+import LanguageToggle from '../components/LanguageToggle.vue';
 import ThemeToggle from '../components/ThemeToggle.vue';
+import { t } from '../lang';
 import {
   ApiError,
   fetchPublicSettings,
@@ -34,16 +36,16 @@ async function submit() {
   error.value = '';
   const cleanUsername = username.value.trim();
   if (!cleanUsername || !password.value) {
-    error.value = '请输入用户名和密码。';
+    error.value = t('login.enterCredentials');
     return;
   }
   if (!initialized.value) {
     if (password.value.length < 4) {
-      error.value = '密码至少需要 4 位。';
+      error.value = t('login.passwordMin');
       return;
     }
     if (password.value !== confirmPassword.value) {
-      error.value = '两次输入的密码不一致。';
+      error.value = t('login.passwordMismatch');
       return;
     }
   }
@@ -57,9 +59,13 @@ async function submit() {
     window.location.href = nextLocation();
   } catch (err) {
     if (err instanceof ApiError && err.status === 409) {
-      initialized.value = err.message.includes('尚未初始化') ? false : true;
+      try {
+        initialized.value = (await getAuthStatus()).initialized;
+      } catch {
+        initialized.value = !initialized.value;
+      }
     }
-    error.value = err instanceof Error ? err.message : initialized.value ? '登录失败' : '初始化失败';
+    error.value = err instanceof Error ? err.message : initialized.value ? t('login.loginFailed') : t('login.initFailed');
   } finally {
     submitting.value = false;
   }
@@ -76,7 +82,7 @@ onMounted(async () => {
     const status = await getAuthStatus();
     initialized.value = status.initialized;
   } catch (err) {
-    error.value = err instanceof Error ? err.message : '无法获取初始化状态。';
+    error.value = err instanceof Error ? err.message : t('login.statusFailed');
   } finally {
     checking.value = false;
   }
@@ -98,9 +104,12 @@ onMounted(async () => {
     <div class="login-page__bar">
       <a class="back-link" href="/">
         <i class="fa-solid fa-arrow-left"></i>
-        <span>返回播放器</span>
+        <span>{{ t('backToPlayer') }}</span>
       </a>
-      <ThemeToggle />
+      <div class="login-page__bar-actions">
+        <LanguageToggle />
+        <ThemeToggle />
+      </div>
     </div>
 
     <section v-if="showHero" class="login-hero" aria-hidden="true">
@@ -111,13 +120,13 @@ onMounted(async () => {
           <i class="fa-solid fa-circle-play"></i>
           MultiWebMedia
         </span>
-        <h2>随时播放你的网络媒体</h2>
-        <p>视频与音频、本地文件、网络流代理与 SQL 媒体库，一站搞定。</p>
+        <h2>{{ t('login.heroTitle') }}</h2>
+        <p>{{ t('login.heroDesc') }}</p>
         <div class="hero-tags">
-          <span><i class="fa-solid fa-film"></i> 视频</span>
-          <span><i class="fa-solid fa-music"></i> 音频</span>
-          <span><i class="fa-solid fa-globe"></i> 网络流</span>
-          <span><i class="fa-solid fa-database"></i> 媒体库</span>
+          <span><i class="fa-solid fa-film"></i> {{ t('player.video') }}</span>
+          <span><i class="fa-solid fa-music"></i> {{ t('player.audio') }}</span>
+          <span><i class="fa-solid fa-globe"></i> {{ t('player.networkStream') }}</span>
+          <span><i class="fa-solid fa-database"></i> {{ t('player.libraryTitle') }}</span>
         </div>
       </div>
     </section>
@@ -129,14 +138,14 @@ onMounted(async () => {
         <div class="brand">
           <BrandMark />
           <div>
-            <h1>{{ initialized ? '管理员登录' : '初始化管理员' }}</h1>
-            <p>{{ initialized ? 'MultiWebMedia 后台管理' : '首次使用请设置管理员账号' }}</p>
+            <h1>{{ initialized ? t('login.adminLogin') : t('login.initAdmin') }}</h1>
+            <p>{{ initialized ? t('login.adminSubtitle') : t('login.initSubtitle') }}</p>
           </div>
         </div>
 
         <form class="login-form" @submit.prevent="submit">
           <label class="field">
-            <span class="field__label">用户名</span>
+            <span class="field__label">{{ t('login.username') }}</span>
             <span class="field__control">
               <i class="fa-solid fa-user"></i>
               <input
@@ -144,14 +153,14 @@ onMounted(async () => {
                 type="text"
                 name="username"
                 autocomplete="username"
-                placeholder="请输入用户名"
+                :placeholder="t('login.usernamePlaceholder')"
                 autofocus
               />
             </span>
           </label>
 
           <label class="field">
-            <span class="field__label">密码</span>
+            <span class="field__label">{{ t('login.password') }}</span>
             <span class="field__control">
               <i class="fa-solid fa-lock"></i>
               <input
@@ -159,13 +168,13 @@ onMounted(async () => {
                 type="password"
                 name="password"
                 :autocomplete="initialized ? 'current-password' : 'new-password'"
-                :placeholder="initialized ? '请输入密码' : '请设置密码（至少 4 位）'"
+                :placeholder="initialized ? t('login.passwordPlaceholder') : t('login.passwordSetPlaceholder')"
               />
             </span>
           </label>
 
           <label v-if="!initialized" class="field">
-            <span class="field__label">确认密码</span>
+            <span class="field__label">{{ t('login.confirmPassword') }}</span>
             <span class="field__control">
               <i class="fa-solid fa-lock"></i>
               <input
@@ -173,7 +182,7 @@ onMounted(async () => {
                 type="password"
                 name="confirmPassword"
                 autocomplete="new-password"
-                placeholder="请再次输入密码"
+                :placeholder="t('login.confirmPlaceholder')"
               />
             </span>
           </label>
@@ -188,20 +197,16 @@ onMounted(async () => {
               class="fa-solid"
               :class="submitting ? 'fa-spinner fa-spin' : initialized ? 'fa-right-to-bracket' : 'fa-user-plus'"
             ></i>
-            <span v-if="checking">检查中…</span>
-            <span v-else-if="submitting">{{ initialized ? '登录中…' : '初始化中…' }}</span>
-            <span v-else>{{ initialized ? '登录' : '初始化并登录' }}</span>
+            <span v-if="checking">{{ t('login.checking') }}</span>
+            <span v-else-if="submitting">{{ initialized ? t('login.loggingIn') : t('login.initializing') }}</span>
+            <span v-else>{{ initialized ? t('login.login') : t('login.initAndLogin') }}</span>
           </button>
         </form>
 
         <div class="login-hint">
           <i class="fa-solid fa-circle-info"></i>
-          <span v-if="initialized">
-            会话通过 HttpOnly Cookie 保存；管理员账号与密码保存在 SQLite 数据库中，可在后台管理页面修改。
-          </span>
-          <span v-else>
-            首次使用需要初始化管理员账号；用户名与密码将加密保存到 SQLite 数据库中，无需配置环境变量。
-          </span>
+          <span v-if="initialized">{{ t('login.hintLogin') }}</span>
+          <span v-else>{{ t('login.hintInit') }}</span>
         </div>
       </main>
     </div>
@@ -231,6 +236,12 @@ onMounted(async () => {
 
     > * {
       pointer-events: auto;
+    }
+
+    &-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
   }
 

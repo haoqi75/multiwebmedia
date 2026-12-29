@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { theme, toggleTheme } from '../theme';
+import { t } from '../lang';
 
 defineProps<{
   admin?: boolean;
@@ -18,37 +19,37 @@ const isPlayer = !isAdmin && !isAbout;
 </script>
 
 <template>
-  <nav class="mobile-nav" aria-label="底部导航">
+  <nav class="mobile-nav" :aria-label="t('nav.bottomNav')">
     <a class="mobile-nav__item" :class="{ 'is-active': isPlayer }" href="/">
       <i class="fa-solid fa-play"></i>
-      <span>播放器</span>
+      <span>{{ t('nav.player') }}</span>
     </a>
     <a class="mobile-nav__item" :class="{ 'is-active': isAdmin }" href="/admin">
       <i class="fa-solid fa-sliders"></i>
-      <span>后台</span>
+      <span>{{ t('nav.admin') }}</span>
     </a>
     <a class="mobile-nav__item" :class="{ 'is-active': isAbout }" href="/about">
       <i class="fa-solid fa-circle-info"></i>
-      <span>关于</span>
+      <span>{{ t('nav.about') }}</span>
     </a>
     <template v-if="admin">
       <button class="mobile-nav__item" type="button" :disabled="loading" @click="$emit('refresh')">
         <i class="fa-solid fa-rotate" :class="{ 'fa-spin': loading }"></i>
-        <span>刷新</span>
+        <span>{{ t('nav.refresh') }}</span>
       </button>
       <button class="mobile-nav__item mobile-nav__item--danger" type="button" @click="$emit('logout')">
         <i class="fa-solid fa-right-from-bracket"></i>
-        <span>退出</span>
+        <span>{{ t('nav.logout') }}</span>
       </button>
     </template>
     <button
       class="mobile-nav__item"
       type="button"
-      :aria-label="theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'"
+      :aria-label="theme === 'dark' ? t('theme.toLight') : t('theme.toDark')"
       @click="toggleTheme"
     >
       <i :class="theme === 'dark' ? 'fa-solid fa-sun' : 'fa-solid fa-moon'"></i>
-      <span>主题</span>
+      <span>{{ t('nav.theme') }}</span>
     </button>
   </nav>
 </template>

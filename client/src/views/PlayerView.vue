@@ -2,8 +2,10 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import MediaPlayer from '../components/MediaPlayer.vue';
 import BrandMark from '../components/BrandMark.vue';
+import LanguageToggle from '../components/LanguageToggle.vue';
 import MobileNav from '../components/MobileNav.vue';
 import ThemeToggle from '../components/ThemeToggle.vue';
+import { t } from '../lang';
 import { listMedia, recordPlay, type LibraryMedia } from '../api';
 import {
   detectKind,
@@ -51,7 +53,7 @@ function addFromUrl() {
   formError.value = '';
   const normalized = normalizeMediaUrl(urlInput.value);
   if (!normalized) {
-    formError.value = '请输入有效的 http(s) 媒体地址。';
+    formError.value = t('player.invalidUrl');
     return;
   }
   const kind = kindChoice.value === 'auto' ? detectKind(normalized) : kindChoice.value;
@@ -152,7 +154,7 @@ async function refreshLibrary() {
   try {
     library.value = await listMedia();
   } catch (error) {
-    libraryError.value = error instanceof Error ? error.message : '加载媒体库失败';
+    libraryError.value = error instanceof Error ? error.message : t('player.libraryError');
   } finally {
     libraryLoading.value = false;
   }
@@ -179,23 +181,24 @@ onBeforeUnmount(clearPlaylist);
       <div class="brand">
         <BrandMark />
         <div>
-          <h1>MultiWebMedia</h1>
-          <p>网络多功能播放器 · 视频 / 音频</p>
+          <h1>{{ t('appName') }}</h1>
+          <p>{{ t('player.subtitle') }}</p>
         </div>
       </div>
       <div class="topbar__actions">
         <div class="topbar__pill">
           <i class="fa-solid fa-circle-play"></i>
-          <span>Material Glass</span>
+          <span>{{ t('player.pill') }}</span>
         </div>
+        <LanguageToggle />
         <ThemeToggle />
         <a class="topbar__link" href="/about">
           <i class="fa-solid fa-circle-info"></i>
-          <span>关于</span>
+          <span>{{ t('player.about') }}</span>
         </a>
         <a class="topbar__link" href="/admin">
           <i class="fa-solid fa-sliders"></i>
-          <span>后台管理</span>
+          <span>{{ t('player.admin') }}</span>
         </a>
       </div>
     </header>
@@ -207,14 +210,14 @@ onBeforeUnmount(clearPlaylist);
         <div class="transport">
           <button :disabled="!hasPrev" @click="playOffset(-1)">
             <i class="fa-solid fa-backward-step"></i>
-            <span>上一首</span>
+            <span>{{ t('player.previous') }}</span>
           </button>
           <button :disabled="!hasNext" @click="playOffset(1)">
-            <span>下一首</span>
+            <span>{{ t('player.next') }}</span>
             <i class="fa-solid fa-forward-step"></i>
           </button>
           <span class="transport__count">
-            {{ playlist.length ? `${currentIndex + 1} / ${playlist.length}` : '播放列表为空' }}
+            {{ playlist.length ? `${currentIndex + 1} / ${playlist.length}` : t('player.playlistEmpty') }}
           </span>
         </div>
       </div>
@@ -223,25 +226,25 @@ onBeforeUnmount(clearPlaylist);
         <section class="panel">
           <h2>
             <i class="fa-solid fa-link"></i>
-            添加网络媒体
+            {{ t('player.addUrlTitle') }}
           </h2>
           <form class="add-form" @submit.prevent="addFromUrl">
             <input
               v-model="urlInput"
               type="text"
               inputmode="url"
-              placeholder="https://example.com/video.mp4"
-              aria-label="媒体地址"
+              :placeholder="t('player.urlPlaceholder')"
+              :aria-label="t('player.addUrlTitle')"
             />
             <div class="add-form__row">
-              <select v-model="kindChoice" aria-label="媒体类型">
-                <option value="auto">自动识别</option>
-                <option value="video">视频</option>
-                <option value="audio">音频</option>
+              <select v-model="kindChoice" :aria-label="t('player.mediaType')">
+                <option value="auto">{{ t('player.auto') }}</option>
+                <option value="video">{{ t('player.video') }}</option>
+                <option value="audio">{{ t('player.audio') }}</option>
               </select>
               <button type="submit">
                 <i class="fa-solid fa-plus"></i>
-                <span>添加并播放</span>
+                <span>{{ t('player.addAndPlay') }}</span>
               </button>
             </div>
             <p v-if="formError" class="form-error">
@@ -254,7 +257,7 @@ onBeforeUnmount(clearPlaylist);
         <section class="panel">
           <h2>
             <i class="fa-solid fa-folder-open"></i>
-            本地文件
+            {{ t('player.localTitle') }}
           </h2>
           <div
             class="dropzone"
@@ -268,8 +271,8 @@ onBeforeUnmount(clearPlaylist);
             @drop.prevent="onDrop"
           >
             <i class="fa-solid fa-cloud-arrow-up dropzone__icon"></i>
-            <strong>点击选择或拖拽文件到此</strong>
-            <span>支持 MP4 / WebM / MKV / AVI / MOV / MP3 / FLAC / WAV 等（自动转码兼容）</span>
+            <strong>{{ t('player.localHint') }}</strong>
+            <span>{{ t('player.localFormats') }}</span>
           </div>
           <input
             ref="fileInput"
@@ -285,11 +288,11 @@ onBeforeUnmount(clearPlaylist);
           <div class="panel__head">
             <h2>
               <i class="fa-solid fa-database"></i>
-              媒体库
+              {{ t('player.libraryTitle') }}
             </h2>
             <button class="text-btn" :disabled="libraryLoading" @click="refreshLibrary">
               <i class="fa-solid fa-rotate" :class="{ 'fa-spin': libraryLoading }"></i>
-              <span>刷新</span>
+              <span>{{ t('player.refresh') }}</span>
             </button>
           </div>
 
@@ -299,7 +302,7 @@ onBeforeUnmount(clearPlaylist);
           </p>
           <p v-else-if="!library.length && !libraryLoading" class="playlist-empty">
             <i class="fa-solid fa-box-open"></i>
-            暂无已保存媒体，可在后台管理中新增。
+            {{ t('player.libraryEmpty') }}
           </p>
           <ul v-else class="library-list">
             <li v-for="media in library" :key="media.id" class="library-list__item">
@@ -310,7 +313,7 @@ onBeforeUnmount(clearPlaylist);
                 <span class="playlist__info">
                   <span class="playlist__title">{{ media.title }}</span>
                   <span class="playlist__meta">
-                    {{ media.kind === 'video' ? '视频' : '音频' }} · 点击播放
+                    {{ media.kind === 'video' ? t('player.video') : t('player.audio') }} · {{ t('player.clickToPlay') }}
                   </span>
                 </span>
                 <i class="fa-solid fa-circle-play library-list__play"></i>
@@ -323,17 +326,17 @@ onBeforeUnmount(clearPlaylist);
           <div class="panel__head">
             <h2>
               <i class="fa-solid fa-list-ul"></i>
-              播放列表
+              {{ t('player.playlistTitle') }}
             </h2>
             <button v-if="playlist.length" class="text-btn" @click="clearPlaylist">
               <i class="fa-solid fa-trash-can"></i>
-              <span>清空</span>
+              <span>{{ t('player.clear') }}</span>
             </button>
           </div>
 
           <p v-if="!playlist.length" class="playlist-empty">
             <i class="fa-solid fa-inbox"></i>
-            暂无媒体，添加地址或文件后显示在这里。
+            {{ t('player.playlistEmptyHint') }}
           </p>
 
           <ul v-else class="playlist">
@@ -354,14 +357,14 @@ onBeforeUnmount(clearPlaylist);
                   <span class="playlist__title">{{ item.title }}</span>
                   <span class="playlist__meta">
                     <i :class="item.kind === 'video' ? 'fa-solid fa-film' : 'fa-solid fa-music'"></i>
-                    {{ item.kind === 'video' ? '视频' : '音频' }}
+                    {{ item.kind === 'video' ? t('player.video') : t('player.audio') }}
                     <i class="fa-solid fa-circle-dot"></i>
                     <i :class="item.source === 'local' ? 'fa-solid fa-hard-drive' : 'fa-solid fa-globe'"></i>
-                    {{ item.source === 'local' ? '本地' : '网络' }}
+                    {{ item.source === 'local' ? t('player.localSource') : t('player.remoteSource') }}
                   </span>
                 </span>
               </button>
-              <button class="playlist__remove" aria-label="移除" @click="removeItem(item.id)">
+              <button class="playlist__remove" :aria-label="t('player.remove')" @click="removeItem(item.id)">
                 <i class="fa-solid fa-xmark"></i>
               </button>
             </li>

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import BrandMark from '../components/BrandMark.vue';
+import LanguageToggle from '../components/LanguageToggle.vue';
 import MobileNav from '../components/MobileNav.vue';
 import ThemeToggle from '../components/ThemeToggle.vue';
+import { t } from '../lang';
 import {
   ApiError,
   clearPlayHistory,
@@ -71,7 +73,7 @@ function flash(message: string) {
 }
 
 function showError(err: unknown) {
-  error.value = err instanceof Error ? err.message : '操作失败';
+  error.value = err instanceof Error ? err.message : t('admin.opFailed');
   notice.value = '';
 }
 
@@ -135,19 +137,19 @@ function startEdit(item: LibraryMedia) {
   title.value = item.title;
   url.value = item.url;
   kind.value = item.kind;
-  flash(`正在编辑 #${item.id}`);
+  flash(t('admin.editing', { id: item.id }));
 }
 
 async function submitForm() {
   error.value = '';
   const normalized = normalizeMediaUrl(url.value);
   if (!normalized) {
-    error.value = '请输入有效的 http(s) 媒体地址。';
+    error.value = t('admin.invalidUrl');
     return;
   }
   const cleanTitle = title.value.trim();
   if (!cleanTitle) {
-    error.value = '请输入媒体标题。';
+    error.value = t('admin.enterTitle');
     return;
   }
 
@@ -156,10 +158,10 @@ async function submitForm() {
     const payload = { title: cleanTitle, url: normalized, kind: kind.value };
     if (editingId.value === null) {
       await createMedia(payload);
-      flash('已新增媒体');
+      flash(t('admin.mediaAdded'));
     } else {
       await updateMedia(editingId.value, payload);
-      flash('已更新媒体');
+      flash(t('admin.mediaUpdated'));
     }
     resetForm();
     await refreshAll();
@@ -171,11 +173,11 @@ async function submitForm() {
 }
 
 async function removeItem(item: LibraryMedia) {
-  if (!window.confirm(`确定删除「${item.title}」吗？`)) return;
+  if (!window.confirm(t('admin.confirmDelete', { title: item.title }))) return;
   try {
     await deleteMedia(item.id);
     if (editingId.value === item.id) resetForm();
-    flash('已删除媒体');
+    flash(t('admin.mediaDeleted'));
     await refreshAll();
   } catch (err) {
     handleError(err);
@@ -189,7 +191,7 @@ async function toggleLoginGirl() {
   try {
     const updated = await updateSettings({ loginGirlEnabled: next });
     loginGirlEnabled.value = updated.loginGirlEnabled;
-    flash(updated.loginGirlEnabled ? '已开启登录页 girl.jpg 插画' : '已关闭登录页 girl.jpg 插画');
+    flash(updated.loginGirlEnabled ? t('admin.girlOn') : t('admin.girlOff'));
   } catch (err) {
     handleError(err);
   } finally {
@@ -204,7 +206,7 @@ async function toggleGuestAccess() {
   try {
     const updated = await updateSettings({ guestAccessEnabled: next });
     guestAccessEnabled.value = updated.guestAccessEnabled;
-    flash(updated.guestAccessEnabled ? '已允许访客使用' : '已关闭访客使用，仅登录用户可用');
+    flash(updated.guestAccessEnabled ? t('admin.guestOn') : t('admin.guestOff'));
   } catch (err) {
     handleError(err);
   } finally {
@@ -216,17 +218,17 @@ async function submitCredentials() {
   error.value = '';
   const cleanUsername = credentialUsername.value.trim();
   if (!cleanUsername) {
-    error.value = '请输入用户名。';
+    error.value = t('admin.enterUsername');
     return;
   }
   const newPassword = credentialPassword.value;
   if (newPassword) {
     if (newPassword.length < 4) {
-      error.value = '新密码至少需要 4 位。';
+      error.value = t('admin.passwordMin');
       return;
     }
     if (newPassword !== credentialConfirm.value) {
-      error.value = '两次输入的新密码不一致。';
+      error.value = t('admin.passwordMismatch');
       return;
     }
   }
@@ -240,7 +242,7 @@ async function submitCredentials() {
     credentialUsername.value = updated.username;
     credentialPassword.value = '';
     credentialConfirm.value = '';
-    flash(newPassword ? '已更新管理员用户名和密码' : '已更新管理员用户名');
+    flash(newPassword ? t('admin.credentialsUpdated') : t('admin.usernameUpdated'));
   } catch (err) {
     handleError(err);
   } finally {
@@ -249,10 +251,10 @@ async function submitCredentials() {
 }
 
 async function clearHistory() {
-  if (!window.confirm('确定清空全部播放记录吗？')) return;
+  if (!window.confirm(t('admin.confirmClearHistory'))) return;
   try {
     const removed = await clearPlayHistory();
-    flash(`已清空 ${removed} 条播放记录`);
+    flash(t('admin.historyCleared', { count: removed }));
     await refreshAll();
   } catch (err) {
     handleError(err);
@@ -266,9 +268,9 @@ function formatDate(value: string): string {
 }
 
 function sourceLabel(source: string): string {
-  if (source === 'local') return '本地文件';
-  if (source === 'library') return '媒体库';
-  return '网络';
+  if (source === 'local') return t('admin.sourceLocal');
+  if (source === 'library') return t('admin.sourceLibrary');
+  return t('admin.sourceRemote');
 }
 
 onMounted(() => {
@@ -283,15 +285,15 @@ onBeforeUnmount(() => {
 <template>
   <div v-if="!authChecked" class="auth-loading">
     <i class="fa-solid fa-spinner fa-spin"></i>
-    <span>正在验证登录状态…</span>
+    <span>{{ t('admin.loading') }}</span>
   </div>
   <div v-else class="admin">
     <header class="topbar">
       <div class="brand">
         <BrandMark />
         <div>
-          <h1>后台管理</h1>
-          <p>MultiWebMedia · SQL 媒体库与播放统计</p>
+          <h1>{{ t('admin.title') }}</h1>
+          <p>{{ t('admin.subtitle') }}</p>
         </div>
       </div>
       <div class="topbar__actions">
@@ -299,22 +301,23 @@ onBeforeUnmount(() => {
           <i class="fa-solid fa-user-shield"></i>
           <span>{{ authUser }}</span>
         </div>
+        <LanguageToggle />
         <ThemeToggle />
         <button class="glass-btn" :disabled="loading" @click="refreshAll">
           <i class="fa-solid fa-rotate" :class="{ 'fa-spin': loading }"></i>
-          <span>刷新</span>
+          <span>{{ t('admin.refresh') }}</span>
         </button>
         <button class="glass-btn glass-btn--danger" @click="doLogout">
           <i class="fa-solid fa-right-from-bracket"></i>
-          <span>退出</span>
+          <span>{{ t('admin.logout') }}</span>
         </button>
         <a class="glass-btn" href="/about">
           <i class="fa-solid fa-circle-info"></i>
-          <span>关于</span>
+          <span>{{ t('admin.about') }}</span>
         </a>
         <a class="glass-btn glass-btn--accent" href="/">
           <i class="fa-solid fa-play"></i>
-          <span>返回播放器</span>
+          <span>{{ t('admin.backToPlayer') }}</span>
         </a>
       </div>
     </header>
@@ -332,28 +335,28 @@ onBeforeUnmount(() => {
       <article class="stat-card">
         <span class="stat-card__icon"><i class="fa-solid fa-database"></i></span>
         <div>
-          <span class="stat-card__label">媒体总数</span>
+          <span class="stat-card__label">{{ t('admin.statMediaTotal') }}</span>
           <strong class="stat-card__value">{{ stats.mediaTotal }}</strong>
         </div>
       </article>
       <article class="stat-card">
         <span class="stat-card__icon"><i class="fa-solid fa-film"></i></span>
         <div>
-          <span class="stat-card__label">视频</span>
+          <span class="stat-card__label">{{ t('admin.statVideos') }}</span>
           <strong class="stat-card__value">{{ stats.videoCount }}</strong>
         </div>
       </article>
       <article class="stat-card">
         <span class="stat-card__icon"><i class="fa-solid fa-music"></i></span>
         <div>
-          <span class="stat-card__label">音频</span>
+          <span class="stat-card__label">{{ t('admin.statAudios') }}</span>
           <strong class="stat-card__value">{{ stats.audioCount }}</strong>
         </div>
       </article>
       <article class="stat-card">
         <span class="stat-card__icon"><i class="fa-solid fa-clock-rotate-left"></i></span>
         <div>
-          <span class="stat-card__label">播放记录</span>
+          <span class="stat-card__label">{{ t('admin.statHistory') }}</span>
           <strong class="stat-card__value">{{ stats.historyCount }}</strong>
         </div>
       </article>
@@ -363,32 +366,32 @@ onBeforeUnmount(() => {
       <section class="panel">
         <h2>
           <i class="fa-solid" :class="editingId === null ? 'fa-plus' : 'fa-pen-to-square'"></i>
-          {{ editingId === null ? '新增媒体' : `编辑媒体 #${editingId}` }}
+          {{ editingId === null ? t('admin.addMedia') : t('admin.editMedia', { id: editingId }) }}
         </h2>
         <form class="media-form" @submit.prevent="submitForm">
           <label>
-            <span>标题</span>
-            <input v-model="title" type="text" placeholder="例如：演示视频" />
+            <span>{{ t('admin.fieldTitle') }}</span>
+            <input v-model="title" type="text" :placeholder="t('admin.titlePlaceholder')" />
           </label>
           <label>
-            <span>媒体地址</span>
-            <input v-model="url" type="text" inputmode="url" placeholder="https://example.com/video.mp4" />
+            <span>{{ t('admin.url') }}</span>
+            <input v-model="url" type="text" inputmode="url" :placeholder="t('player.urlPlaceholder')" />
           </label>
           <label>
-            <span>类型</span>
+            <span>{{ t('admin.type') }}</span>
             <select v-model="kind">
-              <option value="video">视频</option>
-              <option value="audio">音频</option>
+              <option value="video">{{ t('player.video') }}</option>
+              <option value="audio">{{ t('player.audio') }}</option>
             </select>
           </label>
           <div class="media-form__actions">
             <button type="submit" class="glass-btn glass-btn--accent" :disabled="saving">
               <i class="fa-solid" :class="editingId === null ? 'fa-plus' : 'fa-floppy-disk'"></i>
-              <span>{{ saving ? '保存中…' : editingId === null ? '新增' : '保存修改' }}</span>
+              <span>{{ saving ? t('admin.saving') : editingId === null ? t('admin.add') : t('admin.saveEdit') }}</span>
             </button>
             <button v-if="editingId !== null" type="button" class="glass-btn" @click="resetForm">
               <i class="fa-solid fa-xmark"></i>
-              <span>取消</span>
+              <span>{{ t('admin.cancel') }}</span>
             </button>
           </div>
         </form>
@@ -398,24 +401,24 @@ onBeforeUnmount(() => {
         <div class="panel__head">
           <h2>
             <i class="fa-solid fa-photo-film"></i>
-            媒体库
+            {{ t('admin.libraryTitle') }}
             <span class="badge">{{ media.length }}</span>
           </h2>
         </div>
 
         <p v-if="!media.length && !loading" class="empty">
           <i class="fa-solid fa-box-open"></i>
-          暂无媒体条目，请在左侧新增。
+          {{ t('admin.libraryEmpty') }}
         </p>
 
         <div v-else class="table-wrap">
           <table class="table">
             <thead>
               <tr>
-                <th>标题</th>
-                <th>类型</th>
-                <th>地址</th>
-                <th class="table__actions">操作</th>
+                <th>{{ t('admin.thTitle') }}</th>
+                <th>{{ t('admin.thType') }}</th>
+                <th>{{ t('admin.thUrl') }}</th>
+                <th class="table__actions">{{ t('admin.thActions') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -429,7 +432,7 @@ onBeforeUnmount(() => {
                 <td>
                   <span class="kind-badge" :class="`kind-badge--${item.kind}`">
                     <i :class="item.kind === 'video' ? 'fa-solid fa-film' : 'fa-solid fa-music'"></i>
-                    {{ item.kind === 'video' ? '视频' : '音频' }}
+                    {{ item.kind === 'video' ? t('player.video') : t('player.audio') }}
                   </span>
                 </td>
                 <td>
@@ -438,10 +441,10 @@ onBeforeUnmount(() => {
                   </a>
                 </td>
                 <td class="table__actions">
-                  <button class="icon-btn" aria-label="编辑" title="编辑" @click="startEdit(item)">
+                  <button class="icon-btn" :aria-label="t('admin.edit')" :title="t('admin.edit')" @click="startEdit(item)">
                     <i class="fa-solid fa-pen"></i>
                   </button>
-                  <button class="icon-btn icon-btn--danger" aria-label="删除" title="删除" @click="removeItem(item)">
+                  <button class="icon-btn icon-btn--danger" :aria-label="t('admin.delete')" :title="t('admin.delete')" @click="removeItem(item)">
                     <i class="fa-solid fa-trash-can"></i>
                   </button>
                 </td>
@@ -455,41 +458,41 @@ onBeforeUnmount(() => {
     <section class="panel settings-panel">
       <h2>
         <i class="fa-solid fa-user-shield"></i>
-        管理员账号
+        {{ t('admin.accountTitle') }}
       </h2>
       <form class="media-form credential-form" @submit.prevent="submitCredentials">
         <label>
-          <span>用户名</span>
+          <span>{{ t('admin.username') }}</span>
           <input
             v-model="credentialUsername"
             type="text"
             maxlength="64"
             autocomplete="username"
-            placeholder="请输入管理员用户名"
+            :placeholder="t('admin.usernamePlaceholder')"
           />
         </label>
         <label>
-          <span>新密码</span>
+          <span>{{ t('admin.newPassword') }}</span>
           <input
             v-model="credentialPassword"
             type="password"
             autocomplete="new-password"
-            placeholder="留空则不修改密码"
+            :placeholder="t('admin.newPasswordPlaceholder')"
           />
         </label>
         <label v-if="credentialPassword">
-          <span>确认新密码</span>
+          <span>{{ t('admin.confirmPassword') }}</span>
           <input
             v-model="credentialConfirm"
             type="password"
             autocomplete="new-password"
-            placeholder="请再次输入新密码"
+            :placeholder="t('admin.confirmPasswordPlaceholder')"
           />
         </label>
         <div class="media-form__actions">
           <button type="submit" class="glass-btn glass-btn--accent" :disabled="credentialSaving">
             <i class="fa-solid" :class="credentialSaving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
-            <span>{{ credentialSaving ? '保存中…' : '保存账号设置' }}</span>
+            <span>{{ credentialSaving ? t('admin.saving') : t('admin.saveAccount') }}</span>
           </button>
         </div>
       </form>
@@ -498,12 +501,12 @@ onBeforeUnmount(() => {
     <section class="panel settings-panel">
       <h2>
         <i class="fa-solid fa-sliders"></i>
-        登录页设置
+        {{ t('admin.loginSettingsTitle') }}
       </h2>
       <div class="setting-row">
         <div class="setting-row__text">
-          <strong>显示登录页 girl.jpg 插画</strong>
-          <span>关闭后登录页隐藏左侧/顶部插画，仅显示登录表单。</span>
+          <strong>{{ t('admin.loginGirlTitle') }}</strong>
+          <span>{{ t('admin.loginGirlDesc') }}</span>
         </div>
         <button
           class="switch"
@@ -512,7 +515,7 @@ onBeforeUnmount(() => {
           :aria-checked="loginGirlEnabled"
           :class="{ 'is-on': loginGirlEnabled }"
           :disabled="settingsSaving"
-          aria-label="显示登录页 girl.jpg 插画"
+          :aria-label="t('admin.loginGirlTitle')"
           @click="toggleLoginGirl"
         >
           <span class="switch__thumb"></span>
@@ -520,8 +523,8 @@ onBeforeUnmount(() => {
       </div>
       <div class="setting-row">
         <div class="setting-row__text">
-          <strong>允许访客使用</strong>
-          <span>关闭后只有登录用户才能使用播放器和接口，未登录访问会自动跳转到登录页。</span>
+          <strong>{{ t('admin.guestAccessTitle') }}</strong>
+          <span>{{ t('admin.guestAccessDesc') }}</span>
         </div>
         <button
           class="switch"
@@ -530,7 +533,7 @@ onBeforeUnmount(() => {
           :aria-checked="guestAccessEnabled"
           :class="{ 'is-on': guestAccessEnabled }"
           :disabled="guestAccessSaving"
-          aria-label="允许访客使用"
+          :aria-label="t('admin.guestAccessTitle')"
           @click="toggleGuestAccess"
         >
           <span class="switch__thumb"></span>
@@ -542,28 +545,28 @@ onBeforeUnmount(() => {
       <div class="panel__head">
         <h2>
           <i class="fa-solid fa-clock-rotate-left"></i>
-          播放记录
+          {{ t('admin.historyTitle') }}
           <span class="badge">{{ history.length }}</span>
         </h2>
         <button v-if="history.length" class="glass-btn glass-btn--danger" @click="clearHistory">
           <i class="fa-solid fa-trash-can"></i>
-          <span>清空记录</span>
+          <span>{{ t('admin.clearHistory') }}</span>
         </button>
       </div>
 
       <p v-if="!history.length && !loading" class="empty">
         <i class="fa-solid fa-inbox"></i>
-        暂无播放记录。
+        {{ t('admin.historyEmpty') }}
       </p>
 
       <div v-else class="table-wrap">
         <table class="table">
           <thead>
             <tr>
-              <th>媒体</th>
-              <th>类型</th>
-              <th>来源</th>
-              <th>播放时间</th>
+              <th>{{ t('admin.thMedia') }}</th>
+              <th>{{ t('admin.thType') }}</th>
+              <th>{{ t('admin.thSource') }}</th>
+              <th>{{ t('admin.thPlayedAt') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -577,7 +580,7 @@ onBeforeUnmount(() => {
               <td>
                 <span class="kind-badge" :class="`kind-badge--${entry.kind}`">
                   <i :class="entry.kind === 'video' ? 'fa-solid fa-film' : 'fa-solid fa-music'"></i>
-                  {{ entry.kind === 'video' ? '视频' : '音频' }}
+                  {{ entry.kind === 'video' ? t('player.video') : t('player.audio') }}
                 </span>
               </td>
               <td>

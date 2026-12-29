@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { theme, toggleTheme } from '../theme';
+import { t } from '../lang';
 </script>
 
 <template>
   <button
     class="theme-toggle"
     type="button"
-    :aria-label="theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'"
-    :title="theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'"
+    :aria-label="theme === 'dark' ? t('theme.toLight') : t('theme.toDark')"
+    :title="theme === 'dark' ? t('theme.toLight') : t('theme.toDark')"
     @click="toggleTheme"
   >
     <i :class="theme === 'dark' ? 'fa-solid fa-sun' : 'fa-solid fa-moon'"></i>

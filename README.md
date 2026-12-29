@@ -4,7 +4,7 @@
 
 <h1 align="center">MultiWebMedia</h1>
 
-<p align="center">网络多功能播放器 · 支持视频与音频播放、网络流代理、SQL 媒体库与后台管理</p>
+<p align="center">Web media player · Video &amp; audio playback, network stream proxy, SQL media library and admin panel</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Vue-3-42B883?style=for-the-badge&logo=vuedotjs&logoColor=white" alt="Vue 3" />
@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/SQLite-bun%3Asqlite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" />
+  <img src="https://img.shields.io/badge/SQLite-node%3Asqlite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" />
   <img src="https://img.shields.io/badge/FontAwesome-7-528DD7?style=for-the-badge&logo=fontawesome&logoColor=white" alt="FontAwesome" />
   <img src="https://img.shields.io/badge/PostCSS-CSS%20Processing-DD3A0A?style=for-the-badge&logo=postcss&logoColor=white" alt="PostCSS" />
   <img src="https://img.shields.io/badge/theme-light%20%2F%20dark-6D8BFF?style=for-the-badge" alt="Light and dark theme" />
@@ -27,107 +27,123 @@
   <img src="images/README-logo.jpg" width="720" alt="MultiWebMedia logo" />
 </p>
 
-## 特性
+<p align="center">
+  English · <a href="README-zh_CN.md">简体中文</a>
+</p>
 
-- 播放网络地址与本地视频/音频文件，支持进度拖动、音量、倍速、全屏与播放列表。
-- 视频格式兼容：浏览器无法直接解码的格式（如 MKV / AVI / MOV / FLV / HEVC 等）会自动回退到服务端 ffmpeg 转码为 H.264/AAC MP4 播放；本地文件会自动上传到服务端临时目录后转码。构建时会自动打包静态 ffmpeg 二进制，运行产物无需系统预装 ffmpeg。
-- 前端：Vue 3 + Vite + TypeScript + PostCSS/SCSS，iOS 透明玻璃风格 + Material 主题，支持浅色 / 深色主题切换，图标使用 FontAwesome。
-- 启动加载动画：进入网页时展示基于 `Init.png` 的娘化加载动画。
-- 后端：TypeScript，使用 Gulp 构建为独立 CommonJS 包，提供静态资源托管、媒体流代理和会话登录鉴权。
-- SQL 存储：Node 内置 SQLite（`node:sqlite`，Bun 同样兼容）保存媒体库、播放记录、会话与站点设置。
-- 独立运行：默认构建产物 `dist/` 与单文件 `dist/multiwebmedia.js` 均无需 `node_modules`，可用 Bun 或 Node（Node ≥ 22.5）直接运行。
-- 初始化与访问控制：首次使用应用访问任意页面都会先显示管理员初始化页面；后台可关闭“允许访客使用”，关闭后未登录访问会自动跳转登录页，媒体库、播放历史、流代理与转码等接口也会拒绝未登录请求。
-- 后台管理：`/admin` 管理媒体库、查看播放统计与播放记录、修改管理员账号、控制登录页 `girl.jpg` 插画显示及访客使用开关。
+## Features
 
-## 开发
+- Play network URLs and local video/audio files with progress seeking, volume control, playback speed, fullscreen and a playlist.
+- Format compatibility: formats that browsers cannot decode natively (MKV / AVI / MOV / FLV / HEVC, etc.) automatically fall back to server-side ffmpeg transcoding into browser-compatible H.264/AAC MP4. Local files are uploaded to a temporary server directory for transcoding. A static ffmpeg binary is bundled during build, so built artifacts do not require ffmpeg to be installed on the host.
+- Frontend: Vue 3 + Vite + TypeScript + PostCSS/SCSS, iOS glass style with Material theme tokens, light/dark theme switching, and FontAwesome icons.
+- Internationalization: built-in Chinese and English, switchable in the top-right corner; the preference is stored in browser `localStorage` (key `mwm-lang`).
+- Startup loading animation: a themed loading screen based on `Init.png`.
+- Backend: TypeScript, built with Gulp into a standalone CommonJS bundle, providing static asset hosting, media stream proxy and session-based login authentication.
+- SQL storage: Node built-in SQLite (`node:sqlite`, also compatible with Bun) stores the media library, playback history, sessions and site settings.
+- Standalone runtime: both the default `dist/` output and the one-file `dist/multiwebmedia.js` require no `node_modules` and can be run directly with Bun or Node (Node ≥ 22.5).
+- Setup and access control: on first use, any page shows the admin initialization screen first. The admin panel can disable "Allow guest access"; when disabled, unauthenticated visitors are redirected to the login page, and media library, playback history, stream proxy, transcoding and related APIs reject unauthenticated requests.
+- Admin panel: `/admin` manages the media library, playback stats and history, the admin account, the login page `girl.jpg` illustration toggle, and the guest access toggle.
+
+## Screenshots
+
+| ![home](images/home.png) | ![admin](images/admin.png) |
+| :---: | :---: |
+| *Home* | *Admin panel* |
+| ![login](images/login.png) | ![about](images/about.png) |
+| *Login page* | *About page* |
+
+## Development
 
 ```bash
 bun install
-bun run dev        # 同时启动 Vite(5173) 与后端(3000)
+bun run dev        # Start Vite (5173) and the backend (3000) together
 ```
 
-安装依赖时会通过 `ffmpeg-static` 下载当前平台的静态 ffmpeg；构建时自动复制到 `dist/bin/`（单文件模式打包进 `dist/multiwebmedia.js`）。如当前平台不受 `ffmpeg-static` 支持或需要自定义二进制，可在构建时设置 `FFMPEG_PATH=/path/to/static/ffmpeg`。
+Installing dependencies downloads a static ffmpeg for the current platform via `ffmpeg-static`; the build copies it into `dist/bin/` (and packs it into `dist/multiwebmedia.js` for one-file builds). If the current platform is unsupported by `ffmpeg-static` or a custom binary is needed, set `FFMPEG_PATH=/path/to/static/ffmpeg` during build.
 
-也可以分开启动：
+You can also start them separately:
 
 ```bash
 bun run dev:client
 bun run dev:server
 ```
 
-## 构建与运行
+## Build & Run
 
 ```bash
 bun run typecheck
-bun run test       # 运行 tests/ 下的接口、流代理、转码与时长探测测试
-bun run build      # 清理 dist，前端输出 dist/static，后端输出 dist/server.js
-bun run start      # 启动生产服务，默认 http://localhost:3000
+bun run test       # Run API, stream proxy, transcoding and duration probe tests under tests/
+bun run screenshots # Build and generate desktop screenshots to images/{home,admin,login,about}.png
+bun run build      # Clean dist, build frontend to dist/static and backend to dist/server.js
+bun run start      # Start production server, default http://localhost:3000
 ```
 
-构建输出结构（standalone 目录版本）：
+> The screenshot script depends on Playwright Chromium. If it is not installed, run `bunx playwright install chromium`. Rendering Chinese pages also requires CJK fonts installed on the system (e.g. Noto CJK).
+
+Build output layout (standalone folder):
 
 ```text
 dist/
-├── static/          # 前端产物（Vite 构建 + public 静态资源）
-├── bin/ffmpeg       # 构建时静态打包的 ffmpeg（Windows 为 bin/ffmpeg.exe）
-├── server.js        # 独立后端入口（CJS 单文件打包，仅引用 Node 内置模块）
+├── static/          # Frontend build output (Vite build + public static assets)
+├── bin/ffmpeg       # Bundled static ffmpeg (bin/ffmpeg.exe on Windows)
+├── server.js        # Standalone backend entry (CJS bundle, only Node built-ins)
 ├── server.js.map
-└── package.json     # { "type": "commonjs" }，确保 Node 直接以 CJS 运行
+└── package.json     # { "type": "commonjs" } so Node runs it as CJS
 ```
 
-standalone 运行方式（无需安装依赖，整个 `dist/` 可复制到任意目录）：
+Standalone runtime (no dependencies needed; the whole `dist/` can be copied anywhere):
 
 ```bash
 bun dist/server.js
-node dist/server.js    # 需要 Node ≥ 22.5（内置 node:sqlite）
+node dist/server.js    # Requires Node >= 22.5 (built-in node:sqlite)
 ```
 
-静态资源按 `server.js` 所在位置自动定位 `static/`，也支持 `CLIENT_DIR` 覆盖；默认数据目录为 `server.js` 同级的 `./data`（例如 `dist/data/storage.db`），无论从哪个工作目录启动都在执行文件旁边，可通过 `DATA_DIR` 覆盖。
+Static assets are located relative to `server.js` (`static/`), and `CLIENT_DIR` can override the path. The default data directory is `./data` beside `server.js` (for example `dist/data/storage.db`), independent of the working directory; `DATA_DIR` can override it.
 
-### 单文件构建（onefile）
+### One-file build (onefile)
 
 ```bash
-bun run build:onefile   # 等价于 gulp build:onefile，输出 dist/multiwebmedia.js
+bun run build:onefile   # Same as gulp build:onefile; outputs dist/multiwebmedia.js
 bun dist/multiwebmedia.js
 node dist/multiwebmedia.js
 ```
 
-- 单文件将 `dist/static/`、`dist/server.js`、`dist/package.json` 与 `dist/bin/ffmpeg` 压缩为 tar.gz 并内嵌到 `dist/multiwebmedia.js`，运行时自解压到系统临时目录（按内容哈希缓存）后以当前运行时（Bun 或 Node）启动服务。
-- `scripts/inject-env.cjs` 先注入 `.env` 加载逻辑（启动时依次在单文件所在目录、可执行文件目录、argv 目录与当前工作目录查找 `.env`，支持 `MWM_ENV_DEBUG=1` 调试），随后 `scripts/minify-js.js` 使用 terser 作为最后一步压缩，保证最终文件无注释且仅占一行。
-- 单文件版本可用 Bun 或 Node（Node ≥ 22.5）运行；需要系统提供 `tar` 用于首次解压；默认数据目录为单文件所在目录下的 `./data`（例如 `dist/multiwebmedia.js` 对应 `dist/data/storage.db`），与启动时的工作目录无关，可通过 `DATA_DIR` 覆盖。
+- The one-file build compresses `dist/static/`, `dist/server.js`, `dist/package.json` and `dist/bin/ffmpeg` into a tar.gz embedded in `dist/multiwebmedia.js`. On startup it self-extracts to a temp directory (cached by content hash) and launches the server with the current runtime (Bun or Node).
+- `scripts/inject-env.cjs` first injects `.env` loading logic (at startup it searches the one-file directory, executable directory, argv directory and current working directory for `.env`; set `MWM_ENV_DEBUG=1` for debugging), then `scripts/minify-js.js` runs terser as the final minification step so the output has no comments and is a single line.
+- The one-file build runs with Bun or Node (Node ≥ 22.5) and requires system `tar` for first-time extraction. Its default data directory is `./data` beside the one-file executable (for example `dist/multiwebmedia.js` uses `dist/data/storage.db`), independent of the working directory; `DATA_DIR` can override it.
 
-环境变量：
-- `PORT`（默认 3000）、`HOST`（默认 0.0.0.0）
-- `DATA_DIR`（SQLite 数据目录，默认在执行文件同级的 `data/` 下，数据库文件为 `storage.db`）
-- `SESSION_TTL_HOURS`（会话有效小时数，默认 168）
-- `COOKIE_SECURE=1`（HTTPS 下为会话 Cookie 添加 `Secure`）
-- `FFMPEG_PATH`（可选，指定 ffmpeg 可执行文件路径；默认优先使用随构建产物打包的 `bin/ffmpeg`，开发模式使用 `node_modules/ffmpeg-static`，最后回退系统 `PATH` 中的 `ffmpeg`）
-- `TRANSCODE_DIR`（可选，本地文件转码上传的临时缓存目录，默认系统临时目录下的 `multiwebmedia-transcode`，上传文件 24 小时后自动清理）
+Environment variables:
+- `PORT` (default `3000`), `HOST` (default `0.0.0.0`)
+- `DATA_DIR` (SQLite data directory; default `data/` beside the executable, database file `storage.db`)
+- `SESSION_TTL_HOURS` (session lifetime in hours, default `168`)
+- `COOKIE_SECURE=1` (adds `Secure` to the session cookie under HTTPS)
+- `FFMPEG_PATH` (optional custom ffmpeg path; defaults to the bundled `bin/ffmpeg` in built artifacts, `node_modules/ffmpeg-static` in development, then `ffmpeg` from system `PATH`)
+- `TRANSCODE_DIR` (optional temp cache directory for local uploads used by transcoding; default `multiwebmedia-transcode` under the system temp directory, files older than 24 hours are cleaned automatically)
 
-## SQL 存储与后台管理
+## SQL Storage & Admin Panel
 
-- 使用 Node 内置 SQLite（`node:sqlite`，Bun 与 Node 均支持），数据库文件为 `storage.db`，默认保存在执行文件所在目录的 `data/` 下（如 `dist/data/storage.db`；开发时直接运行 `server/index.ts` 则位于 `server/data/storage.db`），可通过 `DATA_DIR` 指定目录。
-- 登录页面：`/login`。首次使用应用时访问任意页面都会先显示“初始化管理员”，设置的管理员用户名与密码（scrypt 哈希加盐）直接保存到 SQLite `admin_account` 表，不再需要通过环境变量配置；之后使用该账号登录并签发随机会话密钥（`sessions` 表持久化），通过 HttpOnly Cookie 保存，也可用 `Authorization: Bearer <token>` 调用接口。
-- 后台管理页面：`http://localhost:3000/admin`，需登录后访问，可管理媒体库（新增 / 编辑 / 删除）、查看播放统计与播放记录、在“管理员账号”面板修改用户名和密码，并在设置中控制是否显示登录页 `girl.jpg` 插画以及是否允许访客使用（持久化到 SQLite `settings` 表；关闭访客使用后仅登录用户可访问播放器与公开媒体接口）。
-- 关于页面：`/about`，展示版本、核心功能、技术栈与构建运行说明，可从播放器与后台顶部进入。
-- 播放器侧边栏的“媒体库”从 SQL 读取已保存媒体，播放时会记录播放历史。
-- 页面右上角提供浅色 / 深色主题切换，偏好保存在 `localStorage`（`mwm-theme`）；移动端顶部操作按钮自动收纳为固定底部导航栏（播放器 / 后台 / 关于 / 主题，后台含刷新与退出）。
+- Uses Node built-in SQLite (`node:sqlite`, supported by both Bun and Node). The database file is `storage.db`, stored by default under `data/` beside the executable (e.g. `dist/data/storage.db`; when running `server/index.ts` directly in development it is `server/data/storage.db`). Set `DATA_DIR` to override the directory.
+- Login page: `/login`. On first use of the app, visiting any page shows the "Initialize admin" screen first. The configured admin username and password (salted scrypt hash) are stored directly in the SQLite `admin_account` table, with no environment variables required. Afterward, login issues a random session token persisted in the `sessions` table via an HttpOnly cookie; APIs also accept `Authorization: Bearer <token>`.
+- Admin panel: `http://localhost:3000/admin` (requires login). Manage the media library (create / edit / delete), view playback stats and history, change the admin username and password in the "Admin account" panel, and control the login page `girl.jpg` illustration and guest access in settings (persisted in the SQLite `settings` table; once guest access is disabled, only signed-in users can access the player and public media APIs).
+- About page: `/about` renders `README.md` / `README-zh_CN.md` according to the current language (injected into the frontend bundle at build time, with no runtime dependency on README files). Reachable from the player and admin top bars.
+- The player sidebar "Media library" reads saved media from SQL, and playback records history entries.
+- A light/dark theme toggle is available in the top-right corner, with the preference saved in `localStorage` (`mwm-theme`). On mobile, top bar actions collapse into a fixed bottom navigation bar (Player / Admin / About / Theme; Admin also includes Refresh and Sign out).
 
-## 后端接口
+## Backend API
 
-- `GET /api/health`：健康检查
-- `GET /api/stream?url=<http(s) 地址>`：转发媒体流，透传 `Range` 以支持拖动进度
-- `GET /api/transcode?url=<http(s) 地址>&start=<秒>` / `GET /api/transcode?id=<上传 ID>&start=<秒>`：使用 ffmpeg 将媒体实时转码为浏览器兼容的 H.264/AAC 分片 MP4
-- `POST /api/transcode/upload`：上传本地文件到临时转码缓存（请求体为文件原始字节，返回 `{ id, size }`）
-- `GET /api/auth/status`：公开查询管理员账号是否已初始化
-- `POST /api/auth/setup`：首次初始化管理员账号并保存到 SQLite（已初始化后返回 409）
-- `PUT /api/auth/credentials`：修改管理员用户名/密码（需登录）
-- `POST /api/auth/login` / `POST /api/auth/logout` / `GET /api/auth/me`：登录、退出、当前会话
-- `GET /api/media`：公开媒体库列表（播放器使用）
-- `GET /api/media/info?url=<http(s) 地址>` / `GET /api/media/info?id=<上传 ID>`：使用 ffmpeg 探测媒体总时长（用于流式/转码播放时正确显示进度条总时长）
-- `POST /api/media` / `PUT /api/media/:id` / `DELETE /api/media/:id`：媒体管理（需登录）
-- `GET /api/history?limit=50` / `DELETE /api/history`：播放记录查询与清空（需登录）
-- `POST /api/history`：播放器上报播放记录（公开）
-- `GET /api/stats`：媒体与播放统计（需登录）
-- `GET /api/settings/public`：公开站点设置（登录页插画、访客使用开关）
-- `GET /api/settings` / `PUT /api/settings`：站点设置读取 / 更新（需登录，支持部分字段更新）
+- `GET /api/health`: health check
+- `GET /api/stream?url=<http(s) URL>`: proxies media streams and forwards `Range` for seeking
+- `GET /api/transcode?url=<http(s) URL>&start=<seconds>` / `GET /api/transcode?id=<upload ID>&start=<seconds>`: real-time ffmpeg transcoding into browser-compatible fragmented H.264/AAC MP4
+- `POST /api/transcode/upload`: uploads a local file to the temporary transcode cache (raw file bytes in the request body; returns `{ id, size }`)
+- `GET /api/auth/status`: public query for whether the admin account has been initialized
+- `POST /api/auth/setup`: one-time admin account initialization stored in SQLite (returns 409 once initialized)
+- `PUT /api/auth/credentials`: update admin username/password (requires login)
+- `POST /api/auth/login` / `POST /api/auth/logout` / `GET /api/auth/me`: login, logout and current session
+- `GET /api/media`: media library list (default public; requires login when guest access is disabled)
+- `GET /api/media/info?url=<http(s) URL>` / `GET /api/media/info?id=<upload ID>`: use ffmpeg to probe total media duration (so streaming/transcoded playback shows the correct total duration)
+- `POST /api/media` / `PUT /api/media/:id` / `DELETE /api/media/:id`: media management (requires login)
+- `GET /api/history?limit=50` / `DELETE /api/history`: query and clear playback history (requires login)
+- `POST /api/history`: report playback history from the player (default public; requires login when guest access is disabled)
+- `GET /api/stats`: media and playback statistics (requires login)
+- `GET /api/settings/public`: public site settings (login illustration and guest access flags)
+- `GET /api/settings` / `PUT /api/settings`: read / update site settings (requires login; partial updates supported)

@@ -1,23 +1,24 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import BrandMark from './BrandMark.vue';
+import { t } from '../lang';
 
 const emit = defineEmits<{
   (e: 'done'): void;
 }>();
 
-const statuses = [
-  { icon: 'fa-solid fa-power-off', text: '正在唤醒播放器…' },
-  { icon: 'fa-solid fa-film', text: '加载视频与音频组件…' },
-  { icon: 'fa-solid fa-database', text: '连接媒体库…' },
-  { icon: 'fa-solid fa-wand-magic-sparkles', text: '准备就绪，即将进入…' },
-] as const;
+const statuses = computed(() => [
+  { icon: 'fa-solid fa-power-off', text: t('splash.status1') },
+  { icon: 'fa-solid fa-film', text: t('splash.status2') },
+  { icon: 'fa-solid fa-database', text: t('splash.status3') },
+  { icon: 'fa-solid fa-wand-magic-sparkles', text: t('splash.status4') },
+]);
 
 const progress = ref(0);
 const statusIndex = ref(0);
 const leaving = ref(false);
 
-const currentStatus = computed(() => statuses[statusIndex.value] ?? statuses[0]!);
+const currentStatus = computed(() => statuses.value[statusIndex.value] ?? statuses.value[0]!);
 
 let rafId = 0;
 let startTime = 0;
@@ -37,7 +38,7 @@ function tick(now: number) {
 
 function finish() {
   progress.value = 100;
-  statusIndex.value = statuses.length - 1;
+  statusIndex.value = statuses.value.length - 1;
   leaving.value = true;
   leaveTimer = setTimeout(() => {
     emit('done');
@@ -48,8 +49,8 @@ onMounted(() => {
   document.body.style.overflow = 'hidden';
   rafId = requestAnimationFrame(tick);
   statusTimer = setInterval(() => {
-    statusIndex.value = Math.min(statusIndex.value + 1, statuses.length - 1);
-  }, Math.round(DURATION / statuses.length));
+    statusIndex.value = Math.min(statusIndex.value + 1, statuses.value.length - 1);
+  }, Math.round(DURATION / statuses.value.length));
   finishTimer = setTimeout(finish, DURATION + 140);
 });
 
@@ -67,7 +68,7 @@ onBeforeUnmount(() => {
     class="splash"
     :class="{ 'is-leaving': leaving }"
     role="progressbar"
-    aria-label="MultiWebMedia 正在启动"
+    :aria-label="t('splash.label')"
     aria-valuemin="0"
     aria-valuemax="100"
     :aria-valuenow="Math.round(progress)"
@@ -90,7 +91,7 @@ onBeforeUnmount(() => {
       <div class="mascot">
         <div class="mascot__glow" aria-hidden="true"></div>
         <div class="mascot__card">
-          <img src="/Init.png" alt="MultiWebMedia 加载插画" />
+          <img src="/Init.png" :alt="t('appName')" />
         </div>
         <div class="mascot__shadow" aria-hidden="true"></div>
         <span class="mascot__badge mascot__badge--top" aria-hidden="true">
@@ -105,7 +106,7 @@ onBeforeUnmount(() => {
         <BrandMark />
         <div>
           <h1>MultiWebMedia</h1>
-          <p>网络多功能播放器</p>
+          <p>{{ t('tagline') }}</p>
         </div>
       </div>
 

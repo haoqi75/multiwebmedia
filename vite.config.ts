@@ -6,6 +6,8 @@ import { fileURLToPath, URL } from 'node:url';
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
   version?: string;
 };
+const readmeEn = readFileSync(new URL('./README.md', import.meta.url), 'utf8');
+const readmeZh = readFileSync(new URL('./README-zh_CN.md', import.meta.url), 'utf8');
 
 export default defineConfig({
   root: 'client',
@@ -13,6 +15,8 @@ export default defineConfig({
   plugins: [vue()],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version ?? '0.0.0'),
+    __APP_README__: JSON.stringify(readmeEn),
+    __APP_README_ZH__: JSON.stringify(readmeZh),
   },
   resolve: {
     alias: {

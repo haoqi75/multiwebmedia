@@ -63,7 +63,7 @@ function run(command, args, done) {
   return child;
 }
 
-export function cleanDist(done) {
+export function clean(done) {
   rmSync(DIST_DIR, { recursive: true, force: true });
   done();
 }
@@ -306,7 +306,7 @@ async function bundleOnefile() {
   console.log(`[onefile] 构建成功：${ONEFILE_OUTPUT} (${(size / 1024).toFixed(1)} KB)`);
 }
 
-export const buildOnefile = series(cleanDist, buildClient, buildServer, bundleOnefile);
+export const buildOnefile = series(clean, buildClient, buildServer, bundleOnefile);
 export { buildOnefile as 'build:onefile' };
 
 export const build = buildServer;

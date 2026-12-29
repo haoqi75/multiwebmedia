@@ -6,6 +6,7 @@ import LoginView from './views/LoginView.vue';
 import AboutView from './views/AboutView.vue';
 import SplashScreen from './components/SplashScreen.vue';
 import { getAuthStatus } from './api';
+import { t } from './lang';
 
 const pathname = window.location.pathname;
 const isLoginPath = pathname.startsWith('/login');
@@ -64,7 +65,7 @@ onMounted(async () => {
   <SplashScreen v-if="showSplash" @done="showSplash = false" />
   <LoginView v-if="accessState === 'login'" :next="nextPath" />
   <component :is="view" v-else-if="accessState === 'ready'" />
-  <div v-else class="app-loading" aria-label="加载中">
+  <div v-else class="app-loading" :aria-label="t('loading')">
     <i class="fa-solid fa-spinner fa-spin"></i>
   </div>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { MediaItem } from '../types';
+import { t } from '../lang';
 
 const props = defineProps<{
   item: MediaItem | null;
@@ -296,7 +297,7 @@ async function responseError(response: Response): Promise<string> {
   } catch {
     // Response was not JSON.
   }
-  return `请求失败 (${response.status})`;
+  return t('playerControls.requestFailed', { status: response.status });
 }
 
 async function uploadLocalForTranscode(item: MediaItem): Promise<string> {
@@ -308,7 +309,7 @@ async function uploadLocalForTranscode(item: MediaItem): Promise<string> {
     body = item.file;
   } else {
     const source = await fetch(item.src);
-    if (!source.ok) throw new Error('无法读取本地文件。');
+    if (!source.ok) throw new Error(t('playerControls.readLocalFailed'));
     body = await source.blob();
   }
 
@@ -319,7 +320,7 @@ async function uploadLocalForTranscode(item: MediaItem): Promise<string> {
   });
   if (!upload.ok) throw new Error(await responseError(upload));
   const data = (await upload.json()) as { id?: unknown };
-  if (typeof data.id !== 'string') throw new Error('转码上传失败。');
+  if (typeof data.id !== 'string') throw new Error(t('playerControls.uploadFailed'));
   uploadCache.set(item.id, data.id);
   return data.id;
 }
@@ -356,7 +357,7 @@ async function startTranscode(item: MediaItem, startAt = 0, autoplay = true) {
     if (props.item?.id !== item.id) return;
     usingTranscode.value = false;
     waiting.value = false;
-    errorMessage.value = error instanceof Error ? error.message : '无法启用兼容转码播放。';
+    errorMessage.value = error instanceof Error ? error.message : t('playerControls.transcodeUnavailable');
   } finally {
     if (transcodePendingFor === item.id) transcodePendingFor = null;
   }
@@ -492,8 +493,8 @@ function onError() {
   waiting.value = false;
   playing.value = false;
   errorMessage.value = usingTranscode.value
-    ? '兼容转码播放失败，请确认服务器已安装 ffmpeg 且该文件可以解码。'
-    : '无法加载该媒体，请检查地址、格式或跨域限制。';
+    ? t('playerControls.transcodeError')
+    : t('playerControls.loadError');
 }
 
 function isRelativeTimeSeekable(el: HTMLVideoElement, relative: number): boolean {
@@ -618,11 +619,11 @@ defineExpose({ togglePlay });
       ></video>
 
       <div v-if="!item" class="empty">
-        <img class="empty__logo" src="/logo.jpg" alt="MultiWebMedia 网络多功能播放器" />
+        <img class="empty__logo" src="/logo.jpg" :alt="t('appName')" />
         <div class="empty__overlay"></div>
         <p class="empty__hint">
           <i class="fa-solid fa-circle-plus"></i>
-          从右侧添加网络地址或本地音视频文件
+          {{ t('playerControls.emptyHint') }}
         </p>
       </div>
 
@@ -633,11 +634,11 @@ defineExpose({ togglePlay });
         <p class="audio-stage__title">{{ item.title }}</p>
         <p class="audio-stage__meta">
           <i class="fa-solid fa-headphones"></i>
-          音频 · {{ item.source === 'local' ? '本地文件' : '网络流' }}
+          {{ t('playerControls.audioMeta', { source: item.source === 'local' ? t('playerControls.localFile') : t('playerControls.networkStream') }) }}
         </p>
       </div>
 
-      <div v-if="waiting && item" class="loading-overlay" aria-label="缓冲中">
+      <div v-if="waiting && item" class="loading-overlay" :aria-label="t('playerControls.buffering')">
         <div class="loading-overlay__card">
           <img src="/icon.png" alt="MultiWebMedia" />
           <i class="fa-solid fa-spinner fa-spin"></i>
@@ -664,7 +665,7 @@ defineExpose({ togglePlay });
           step="0.01"
           :value="currentTime"
           :disabled="!item || !duration"
-          aria-label="播放进度"
+          :aria-label="t('playerControls.progress')"
           @input="seekFromEvent"
           @change="onSeekCommit"
         />
@@ -672,7 +673,7 @@ defineExpose({ togglePlay });
 
       <div class="controls__row">
         <div class="controls__left">
-          <button class="icon-btn primary" :disabled="!item" aria-label="播放/暂停" @click="togglePlay">
+          <button class="icon-btn primary" :disabled="!item" :aria-label="t('playerControls.playPause')" @click="togglePlay">
             <i :class="playing ? 'fa-solid fa-pause' : 'fa-solid fa-play'"></i>
           </button>
           <span class="time">{{ timeLabel }}</span>
@@ -680,16 +681,16 @@ defineExpose({ togglePlay });
 
         <div class="controls__right">
           <label class="rate">
-            <span class="sr-only">倍速</span>
+            <span class="sr-only">{{ t('playerControls.rate') }}</span>
             <i class="fa-solid fa-gauge-high"></i>
-            <select :value="playbackRate" :disabled="!item" aria-label="播放倍速" @change="changeRate">
+            <select :value="playbackRate" :disabled="!item" :aria-label="t('playerControls.rate')" @change="changeRate">
               <option v-for="rate in [0.5, 0.75, 1, 1.25, 1.5, 2]" :key="rate" :value="rate">
                 {{ rate }}x
               </option>
             </select>
           </label>
 
-          <button class="icon-btn" :disabled="!item" :aria-label="muted ? '取消静音' : '静音'" @click="toggleMute">
+          <button class="icon-btn" :disabled="!item" :aria-label="muted ? t('playerControls.unmute') : t('playerControls.mute')" @click="toggleMute">
             <i :class="volumeIcon"></i>
           </button>
           <input
@@ -698,7 +699,7 @@ defineExpose({ togglePlay });
             min="0"
             max="100"
             :value="volumePercent"
-            aria-label="音量"
+            :aria-label="t('playerControls.volume')"
             :disabled="!item"
             @input="setVolumeFromEvent"
           />
@@ -706,7 +707,7 @@ defineExpose({ togglePlay });
             v-if="item?.kind !== 'audio'"
             class="icon-btn"
             :disabled="!item"
-            :aria-label="isFullscreen ? '退出全屏' : '全屏'"
+            :aria-label="isFullscreen ? t('playerControls.exitFullscreen') : t('playerControls.fullscreen')"
             @click="toggleFullscreen"
           >
             <i :class="isFullscreen ? 'fa-solid fa-compress' : 'fa-solid fa-expand'"></i>
