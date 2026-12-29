@@ -45,10 +45,17 @@ jobs:
         
       - name: Upload standalone file
         uses: actions/upload-artifact@v7
+        id: upload_standalone
         with:
           name: multiwebmedia-standalone
           path: dist
           compression-level: 6
+      
+      - name: Output Summary
+        run: |
+          echo -e "Standalone Download: \n ${{ steps.upload_standalone.outputs.artifact-url }}" >> $GITHUB_STEP_SUMMARY
+          echo "Done."
+      
   
   build-onefile:
     name: Build Onefile file
@@ -67,9 +74,41 @@ jobs:
       - name: Build onefile
         run: bun run build:onefile
         
-      - name: Upload standalone file
+      - name: Upload onefile file
+        id: upload_onefile
         uses: actions/upload-artifact@v7
         with:
-          name: multiwebmedia-standalone
+          name: multiwebmedia-onefile
           path: dist/multiwebmedia.js
           compression-level: 6
+      
+      - name: Output Summary
+        run: |
+          echo -e "Onefile Download: \n ${{ steps.upload_onefile.outputs.artifact-url }}" >> $GITHUB_STEP_SUMMARY
+          echo "Done."
+      
+  summary:
+    name: Build Summary
+    runs-on: ubuntu-latest
+    needs: [ci, build-standalone, build-onefile]
+    if: always()
+    steps:
+      - name: Output Summary
+        run: |
+          status_icon() {
+            case "$1" in
+              success) echo "✅ Success" ;;
+              skipped) echo "⏭️ Skipped" ;;
+              *) echo "❌ Failed" ;;
+            esac
+          }
+          cat << EOF >> $GITHUB_STEP_SUMMARY
+          ### MultiWebMedia build summary
+
+          | Step | Status |
+          | :---: | :---: |
+          | CI checks | $(status_icon "${{ needs.ci.result }}") |
+          | Build Standalone | $(status_icon "${{ needs.build-standalone.result }}") |
+          | Build Onefile | $(status_icon "${{ needs.build-onefile.result }}") |
+          EOF
+          echo "Done."
