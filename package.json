@@ -8,17 +8,21 @@
     "bun": ">=1.4.5"
   },
   "trustedDependencies": [
+    "esbuild",
     "ffmpeg-static"
   ],
+  "workspaces": ["docs"],
   "scripts": {
     "dev": "gulp dev",
     "dev:client": "vite",
     "dev:server": "bun --watch server/index.ts",
+    "dev:docs": "bun run --filter multiwebmedia-docs dev",
     "clean": "gulp clean",
     "build": "bun run clean && bun run build:client && bun run build:server",
     "build:client": "vite build",
     "build:server": "gulp build",
     "build:onefile": "gulp build:onefile",
+    "build:docs": "bun run --filter multiwebmedia-docs build",
     "start": "bun dist/server.js",
     "test": "bun test",
     "screenshots": "bun scripts/screenshots.mjs",
